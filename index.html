@@ -249,7 +249,7 @@
   .login .or { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; }
   .login .or::before, .login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .login .links { display: flex; justify-content: space-between; }
-  .login .err { min-height: 1.6em; }
+  .login .err { min-height: 1.6em; color: var(--danger); }
   .loading { text-align: center; color: var(--muted); padding: 18vh 0; }
   .notice { padding: 12px 16px; margin-top: 18px; border-inline-start: 4px solid var(--danger); font-size: 14.5px; }
   @media (max-width: 600px) {
@@ -359,7 +359,7 @@ const DONE_AT = 0.8;
 /* Supabase project for accounts and cross-device sync: { url: 'https://xxxx.supabase.co', key: '<publishable (anon) key>' }.
    The publishable key is meant to ship in the page; access is controlled by the row-level-security policies.
    Never put the service_role / secret key here. null = no accounts, progress stays on this device only. */
-const CLOUD = null;
+const CLOUD = { url: 'https://ywslvdmcchcrjdhlloyp.supabase.co', key: 'sb_publishable_ETjBKb_SOX3pMSYQzQxuog_K-jIyOBn' };
 const KEY = 'csr-v2';
 let S = {}, user = null, mode = 'guest';   // mode: guest | gate (login page) | load | user
 const lsKey = () => user ? KEY + ':' + user.id : KEY;
