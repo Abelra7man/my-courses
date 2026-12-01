@@ -356,12 +356,13 @@ const CLOUD_EXTRA = `<div class="grid2">
 const DONE_AT = 0.8;
 
 /* ---------- store ---------- */
-/* The Firebase web config object goes here. It is a public identifier, not a secret: access is
-   controlled by the Firestore rules. null = no accounts, progress stays on this device only. */
-const FIREBASE = null;
+/* Supabase project for accounts and cross-device sync: { url: 'https://xxxx.supabase.co', key: '<publishable (anon) key>' }.
+   The publishable key is meant to ship in the page; access is controlled by the row-level-security policies.
+   Never put the service_role / secret key here. null = no accounts, progress stays on this device only. */
+const CLOUD = null;
 const KEY = 'csr-v2';
 let S = {}, user = null, mode = 'guest';   // mode: guest | gate (login page) | load | user
-const lsKey = () => user ? KEY + ':' + user.uid : KEY;
+const lsKey = () => user ? KEY + ':' + user.id : KEY;
 function normalize(o = S) {
   o.courses = o.courses || {}; o.vids = o.vids || {}; o.days = o.days || {}; o.manual = o.manual || {}; o.cm = o.cm || {};
   if (!('last' in o)) o.last = null;
@@ -390,7 +391,7 @@ function touch() { dirty = true; }
 function struct() { S.sAt = Date.now(); urgent = true; }
 setInterval(() => { if (dirty) save(); }, 4000);
 addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (pushT) pushNow(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (pushT) pushNow(); } else syncPull(); });
 
 const track = id => S.tracks.find(t => t.id === id);
 function find(cid) { for (const t of S.tracks) { const c = t.courses.find(c => c.id === cid); if (c) return { t, c }; } return null; }
@@ -558,9 +559,11 @@ async function doScan(cid) {
 }
 
 /* ---------- account + sync ---------- */
-/* Cloud layout: users/{uid} holds the main state as one JSON string; users/{uid}/courses/{cid} holds each
-   course's video list. JSON strings because Firestore cannot store arrays of arrays (the watched intervals). */
-let fb = null, unsub = [], pushT = null, pushDue = 0, syncState = '', notice = '';
+/* Accounts are a username and a password, checked by database functions in the Supabase project (see
+   supabase-setup.sql). The browser keeps only a session token. Per user the database holds the main state
+   as one JSON string plus one row per linked course with its video list. Other devices are picked up by
+   polling every 45 s and whenever the tab becomes visible. */
+let pollT = null, pushT = null, pushDue = 0, syncState = '', notice = '', gateMsg = '';
 const cDirty = {};
 let DEV = localStorage.getItem('csr-dev');
 if (!DEV) { DEV = uid('d'); try { localStorage.setItem('csr-dev', DEV); } catch (e) {} }
@@ -621,59 +624,99 @@ function adopt(A) {
   S.sAt = Date.now();
 }
 function queuePush(urg) {
-  if (mode !== 'user' || !fb) return;
+  if (mode !== 'user' || !CLOUD) return;
   const due = Date.now() + (urg ? 1500 : 30000);
   if (pushT && due >= pushDue) return;
   clearTimeout(pushT); pushDue = due; pushT = setTimeout(pushNow, due - Date.now());
 }
+/* calls one of the app_* database functions; failures throw an Error whose .code is the function's error name */
+async function rpc(fn, args) {
+  const h = { apikey: CLOUD.key, 'Content-Type': 'application/json' };
+  if (CLOUD.key.startsWith('eyJ')) h.Authorization = 'Bearer ' + CLOUD.key;   // older "anon" keys are JWTs
+  const fail = code => { const e = new Error(code); e.code = code; return e; };
+  let r;
+  try { r = await fetch(CLOUD.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers: h, body: JSON.stringify(args) }); }
+  catch (e) { throw fail('network'); }
+  const t = await r.text();
+  let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw fail((j && j.message) || 'http_' + r.status);
+  return j;
+}
+function sessionLost() { localStorage.removeItem('csr-session'); gateMsg = 'سجّل دخولك تاني.'; onAuth(null); }
 async function pushNow() {
   clearTimeout(pushT); pushT = null;
-  if (!user || !fb) return;
-  const { F, db } = fb, ref = F.doc(db, 'users', user.uid), ids = Object.keys(cDirty);
+  if (!user || !CLOUD) return;
+  const token = user.token, ids = Object.keys(cDirty);
+  ids.forEach(cid => { delete cDirty[cid]; });
   setSync('saving');
   try {
-    await Promise.all(ids.map(cid => {
-      delete cDirty[cid];
-      const c = S.courses[cid], d = F.doc(ref, 'courses', cid);
-      if (!c || !c.videos) return F.deleteDoc(d);
-      const o = Object.assign({}, c); delete o.sy; c.sy = true;
-      return F.setDoc(d, { json: JSON.stringify(o), dev: DEV, at: F.serverTimestamp() });
-    }));
-    await F.setDoc(ref, { main: JSON.stringify(mainOf()), dev: DEV, at: F.serverTimestamp() });
+    const ups = [], dels = [];
+    ids.forEach(cid => {
+      const c = S.courses[cid];
+      if (!c || !c.videos) return dels.push(cid);
+      const o = Object.assign({}, c); delete o.sy;
+      ups.push({ cid, data: JSON.stringify(o) });
+    });
+    /* courses go up a few at a time so one request never gets large; the main state goes last */
+    for (let i = 0; i < ups.length; i += 5) {
+      const part = ups.slice(i, i + 5);
+      await rpc('app_push', { p_token: token, p_dev: DEV, p_main: null, p_courses: part, p_deleted: [] });
+      part.forEach(r => { if (S.courses[r.cid]) S.courses[r.cid].sy = true; });
+    }
+    await rpc('app_push', { p_token: token, p_dev: DEV, p_main: JSON.stringify(mainOf()), p_courses: [], p_deleted: dels });
     setSync('ok');
   } catch (e) {
     console.error(e);
     ids.forEach(cid => { cDirty[cid] = 1; });
-    setSync('err'); if (mode === 'user') { pushDue = 0; queuePush(false); }
+    setSync('err');
+    if (e.code === 'invalid_session' && mode === 'user') return sessionLost();
+    if (mode === 'user') { pushDue = 0; queuePush(false); }
   }
 }
+/* fetch what other devices saved; returns true when something on this device changed */
+const seenAt = {};
+async function pull(first) {
+  const token = user.token; let ch = false;
+  const r = await rpc('app_pull', { p_token: token });
+  if (r.main && seenAt.main !== r.main.updated_at) {
+    if (first || r.main.dev !== DEV) { mergeMain(JSON.parse(r.main.data)); ch = true; }
+    seenAt.main = r.main.updated_at;
+  }
+  const need = r.courses.filter(c => seenAt['c:' + c.cid] !== c.updated_at && (first || c.dev !== DEV)).map(c => c.cid);
+  for (let i = 0; i < need.length; i += 20) {
+    const rows = await rpc('app_pull_courses', { p_token: token, p_cids: need.slice(i, i + 20) });
+    rows.forEach(c => mergeCourse(c.cid, JSON.parse(c.data)));
+    ch = true;
+  }
+  const there = {};
+  r.courses.forEach(c => { there[c.cid] = 1; seenAt['c:' + c.cid] = c.updated_at; });
+  /* a course this device already synced but the account no longer has was deleted elsewhere; an unsynced one is new here */
+  for (const cid in S.courses) if (!there[cid] && !cDirty[cid]) {
+    if (S.courses[cid].sy) { delete S.courses[cid]; ch = true; } else cDirty[cid] = 1;
+  }
+  return ch;
+}
+let pulling = false;
+async function syncPull() {
+  if (pulling || mode !== 'user' || !CLOUD) return;
+  pulling = true;
+  try {
+    if (await pull(false)) { normalize(); saveLocal(); soft(); startBg(); }
+    if (Object.keys(cDirty).length) queuePush(true);
+  } catch (e) {
+    console.error(e);
+    if (e.code === 'invalid_session') { pulling = false; return sessionLost(); }
+  }
+  pulling = false;
+}
 async function firstSync() {
-  const { F, db } = fb, ref = F.doc(db, 'users', user.uid);
-  const snap = await F.getDoc(ref);
-  if (snap.exists() && snap.data().main) mergeMain(JSON.parse(snap.data().main));
-  const seen = {};
-  (await F.getDocs(F.collection(ref, 'courses'))).forEach(d => { seen[d.id] = 1; mergeCourse(d.id, JSON.parse(d.data().json)); });
-  for (const cid in S.courses) if (!seen[cid]) { if (S.courses[cid].sy) delete S.courses[cid]; else cDirty[cid] = 1; }
+  await pull(true);
   let anon = null;
   try { anon = normalize(JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
   if (anon && anon.tracks.length && confirm('فيه مسارات محفوظة على الجهاز ده من غير حساب. تضيفها لحسابك؟')) { adopt(anon); localStorage.removeItem(KEY); }
   normalize(); saveLocal();
   await pushNow();
-  unsub.push(F.onSnapshot(ref, s => {
-    if (s.metadata.hasPendingWrites || !s.exists()) return;
-    const d = s.data(); if (d.dev === DEV || !d.main) return;
-    mergeMain(JSON.parse(d.main)); saveLocal(); soft();
-  }));
-  unsub.push(F.onSnapshot(F.collection(ref, 'courses'), qs => {
-    let ch = false;
-    qs.docChanges().forEach(c => {
-      if (c.doc.metadata.hasPendingWrites) return;
-      const id = c.doc.id, d = c.doc.data();
-      if (c.type === 'removed') { if (S.courses[id] && S.courses[id].sy && !cDirty[id]) { delete S.courses[id]; ch = true; } }
-      else if (d.dev !== DEV) { mergeCourse(id, JSON.parse(d.json)); ch = true; }
-    });
-    if (ch) { saveLocal(); soft(); startBg(); }
-  }));
+  if (syncState === 'err') { const e = new Error('save_failed'); e.code = 'save_failed'; throw e; }
 }
 /* re-render after another device changed something, without disturbing a playing video or a form being typed in */
 function soft() {
@@ -687,20 +730,12 @@ function soft() {
   if (view === 'home') viewHome();
 }
 function startBg() { Object.keys(S.courses).forEach(cid => { if (find(cid)) { fetchTitles(cid); scan(cid); } }); }
-function stopSync() { unsub.forEach(f => f()); unsub = []; clearTimeout(pushT); pushT = null; }
-async function initCloud() {
-  try {
-    const base = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
-    const [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(base + m + '.js')));
-    const fa = A.initializeApp(FIREBASE);
-    fb = { U, F, auth: U.getAuth(fa), db: F.getFirestore(fa) };
-    U.onAuthStateChanged(fb.auth, onAuth);
-  } catch (e) {
-    console.error(e); fb = null; mode = 'guest'; loadLocal();
-    notice = 'مقدرتش أوصل لخدمة الحسابات، فالتقدم هيتحفظ على الجهاز ده بس. حدّث الصفحة لما النت يرجع.';
-    renderAcct(); route(); startBg();
-  }
+function stopSync() {
+  clearInterval(pollT); pollT = null; clearTimeout(pushT); pushT = null;
+  for (const k in seenAt) delete seenAt[k];
+  for (const k in cDirty) delete cDirty[k];
 }
+/* u is { id: username, token } after signing in, or null after signing out */
 async function onAuth(u) {
   leaveCourse(); stopSync();
   user = u || null; notice = '';
@@ -709,53 +744,67 @@ async function onAuth(u) {
     else { mode = 'gate'; S = normalize({}); renderAcct(); route(); }
     return;
   }
-  localStorage.removeItem('csr-guest');
+  localStorage.removeItem('csr-guest'); gateMsg = '';
   mode = 'load'; renderAcct(); route();
   loadLocal();
   let ok = true;
   try { await firstSync(); } catch (e) {
-    console.error(e); ok = false;
-    notice = 'مقدرتش أحمّل بياناتك من الحساب (' + esc(e.code || e.message || 'خطأ') + '). اللي ظاهر هو المحفوظ على الجهاز ده.';
+    console.error(e);
+    if (user !== u) return;
+    if (e.code === 'invalid_session') return sessionLost();
+    ok = false;
+    notice = e.code === 'network' ? 'مفيش اتصال بالإنترنت. اللي ظاهر هو المحفوظ على الجهاز ده، وهيتزامن لما النت يرجع.'
+      : 'مقدرتش أوصل لبياناتك في الحساب (' + esc(e.code || e.message || 'خطأ') + '). اللي ظاهر هو المحفوظ على الجهاز ده.';
   }
+  if (user !== u) return;
   mode = 'user'; renderAcct(); setSync(ok ? 'ok' : 'err'); route(); startBg();
+  pollT = setInterval(() => { if (!document.hidden) syncPull(); }, 45000);
+}
+function enter(name, token) {
+  const id = name.trim().toLowerCase();
+  try { localStorage.setItem('csr-session', JSON.stringify({ u: id, t: token })); } catch (e) {}
+  onAuth({ id, token });
 }
 function renderAcct() {
   document.body.classList.toggle('gate', mode === 'gate' || mode === 'load');
   const el = $('#acct');
   if (mode === 'user' && user) el.innerHTML = `<span class="sync ${syncState}" id="sync" title="${SYNC_T[syncState] || ''}"></span>
-    <span class="who">${esc(user.displayName || user.email || '')}</span><button class="btn ghost" data-a="logout">خروج</button>`;
-  else if (mode === 'guest' && fb) el.innerHTML = '<button class="btn" data-a="login">تسجيل الدخول</button>';
+    <span class="who" dir="ltr">${esc(user.id)}</span><button class="btn ghost" data-a="logout">خروج</button>`;
+  else if (mode === 'guest' && CLOUD) el.innerHTML = '<button class="btn" data-a="login">تسجيل الدخول</button>';
   else el.innerHTML = '';
 }
 const AUTH_ERR = {
-  'auth/invalid-credential': 'الإيميل أو كلمة السر غلط.', 'auth/wrong-password': 'الإيميل أو كلمة السر غلط.',
-  'auth/user-not-found': 'مفيش حساب بالإيميل ده. اضغط "حساب جديد".', 'auth/invalid-email': 'الإيميل مش مكتوب صح.',
-  'auth/email-already-in-use': 'الإيميل ده له حساب بالفعل. اضغط "دخول".', 'auth/weak-password': 'كلمة السر لازم 6 حروف على الأقل.',
-  'auth/popup-blocked': 'المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة وجرّب تاني.',
-  'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '',
-  'auth/network-request-failed': 'مفيش اتصال بالإنترنت.', 'auth/too-many-requests': 'محاولات كتير. استنى شوية وجرّب تاني.',
-  'auth/unauthorized-domain': 'الدومين ده مش مضاف في إعدادات Firebase.', 'auth/operation-not-allowed': 'طريقة الدخول دي مش مفعّلة في Firebase.',
+  invalid_credentials: 'اليوزر نيم أو كلمة السر غلط.',
+  username_taken: 'اليوزر نيم ده متاخد. جرّب واحد تاني.',
+  bad_username: 'اليوزر نيم لازم يكون حروف إنجليزي أو أرقام أو _ ، من 3 لـ 20 حرف.',
+  weak_password: 'كلمة السر لازم تكون من 6 لـ 72 حرف.',
+  too_many_attempts: 'محاولات غلط كتير. استنى 5 دقايق وجرّب تاني.',
+  network: 'مفيش اتصال بالإنترنت.',
 };
 function lerr(msg) { const el = $('#lerr'); if (el) el.textContent = msg || ''; }
+/* runs a sign-in call; on failure shows the reason on the login card and returns nothing */
 async function authDo(fn) {
   lerr('');
-  try { await fn(); } catch (e) { console.error(e); lerr(e.code in AUTH_ERR ? AUTH_ERR[e.code] : 'حصلت مشكلة: ' + (e.code || e.message)); }
+  try {
+    const r = await fn();
+    if (r && r.error) { const e = new Error(r.error); e.code = r.error; throw e; }
+    return r;
+  } catch (e) { console.error(e); lerr(AUTH_ERR[e.code] || 'حصلت مشكلة: ' + (e.code || e.message)); }
 }
 function viewLogin() {
   view = 'login'; app.className = 'wrap';
   app.innerHTML = `<div class="card login">
     <h1>أهلاً بيك في كورساتي</h1>
-    <p>سجّل دخولك عشان تقدمك يتحفظ في حسابك وتلاقيه على اللابتوب والموبايل.</p>
-    <button class="btn" data-a="google">الدخول بحساب Google</button>
-    <div class="or">أو بالإيميل</div>
-    <form data-f="email">
-      <input class="in" type="email" name="email" dir="ltr" placeholder="الإيميل" autocomplete="email" required>
-      <input class="in" type="password" name="pass" dir="ltr" placeholder="كلمة السر" autocomplete="current-password" minlength="6" required>
+    <p>ادخل بحسابك عشان تلاقي تقدمك على اللابتوب والموبايل.</p>
+    <form data-f="auth">
+      <input class="in" name="user" dir="ltr" placeholder="اليوزر نيم" autocomplete="username" autocapitalize="none" spellcheck="false"
+        pattern="[A-Za-z0-9_]{3,20}" maxlength="20" title="حروف إنجليزي أو أرقام أو _ ، من 3 لـ 20 حرف" required>
+      <input class="in" type="password" name="pass" dir="ltr" placeholder="كلمة السر" autocomplete="current-password" minlength="6" maxlength="72" required>
       <div class="two"><button class="btn primary">دخول</button><button type="button" class="btn" data-a="signup">حساب جديد</button></div>
     </form>
-    <p class="err" id="lerr" role="alert"></p>
-    <div class="links"><button class="btn ghost" data-a="reset">نسيت كلمة السر؟</button>
-      <button class="btn ghost" data-a="guest">كمّل من غير حساب</button></div>
+    <p class="err" id="lerr" role="alert">${esc(gateMsg)}</p>
+    <p>مفيش استرجاع لكلمة السر لأن الحساب من غير إيميل، فاحفظها كويس.</p>
+    <button class="btn ghost" data-a="guest">كمّل من غير حساب</button>
   </div>`;
 }
 
@@ -778,8 +827,7 @@ function route() {
   leaveCourse();
   $('#tip').hidden = true; editing = false;
   if (mode === 'gate') return viewLogin();
-  if (mode === 'load') { view = 'load'; app.className = 'wrap'; app.innerHTML = '<p class="loading">جاري تحميل بياناتك…</p>'; return; }
-  if (a === 'course' && find(b) && S.courses[b]) viewCourse(b);
+  if (mode === 'load') { view = 'load'; app.className = 'wrap'; app.innerHTML = '<p class="loading">جاري تحميل بياناتك…</p>'; return; }  if (a === 'course' && find(b) && S.courses[b]) viewCourse(b);
   else if (a === 'track' && track(b)) viewTrack(b);
   else if (a === 'dashboard') viewDash(b && track(b) ? b : 'all');
   else viewHome();
@@ -943,7 +991,10 @@ function dropCourse(cid) {
 }
 const FORMS = {
   link: (cid, d) => setLink(cid, d.url),
-  email: (_, d) => authDo(() => fb.U.signInWithEmailAndPassword(fb.auth, d.email.trim(), d.pass)),
+  async auth(_, d) {
+    const r = await authDo(() => rpc('app_login', { p_username: d.user, p_password: d.pass }));
+    if (r && r.token) enter(d.user, r.token);
+  },
   addTrack(_, d) {
     const t = { id: uid('t'), name: d.name.trim(), goal: (d.goal || '').trim(), sections: [{ id: uid('s'), title: '' }], courses: [] };
     S.tracks.push(t); save(); location.hash = '#track/' + t.id;
@@ -961,7 +1012,7 @@ const FORMS = {
 app.addEventListener('submit', e => {
   const f = e.target.closest('form[data-f]'); if (!f) return;
   e.preventDefault();
-  if (!/^(email|link)$/.test(f.dataset.f)) struct();
+  if (!/^(auth|link)$/.test(f.dataset.f)) struct();
   FORMS[f.dataset.f](f.dataset.id, Object.fromEntries(new FormData(f)));
 });
 app.addEventListener('change', e => {
@@ -978,19 +1029,19 @@ const ACTIONS = {
     delete S.courses[id]; ui[id] = {}; cmark(id); struct(); save(); rerow(id, true);
   },
   template() { if (track('cloud')) return; S.tracks.push(seedCloud()); struct(); save(); location.hash = '#track/cloud'; },
-  google() { authDo(() => fb.U.signInWithPopup(fb.auth, new fb.U.GoogleAuthProvider())); },
-  signup() {
-    const f = $('form[data-f="email"]'); if (!f.reportValidity()) return;
-    authDo(() => fb.U.createUserWithEmailAndPassword(fb.auth, f.email.value.trim(), f.pass.value));
-  },
-  reset() {
-    const em = $('form[data-f="email"]').email.value.trim();
-    if (!em) return lerr('اكتب إيميلك في الخانة الأول.');
-    authDo(async () => { await fb.U.sendPasswordResetEmail(fb.auth, em); lerr('لو الإيميل ده له حساب، هتوصلك رسالة لتغيير كلمة السر.'); });
+  async signup() {
+    const f = $('form[data-f="auth"]'); if (!f.reportValidity()) return;
+    const r = await authDo(() => rpc('app_signup', { p_username: f.user.value, p_password: f.pass.value }));
+    if (r && r.token) enter(f.user.value, r.token);
   },
   guest() { try { localStorage.setItem('csr-guest', '1'); } catch (e) {} mode = 'guest'; loadLocal(); renderAcct(); route(); startBg(); },
-  login() { localStorage.removeItem('csr-guest'); leaveCourse(); mode = 'gate'; renderAcct(); route(); },
-  async logout() { save(); await Promise.race([pushNow(), sleep(4000)]); fb.U.signOut(fb.auth); },
+  login() { localStorage.removeItem('csr-guest'); leaveCourse(); gateMsg = ''; mode = 'gate'; renderAcct(); route(); },
+  async logout() {
+    leaveCourse(); save();
+    await Promise.race([pushNow(), sleep(4000)]);
+    if (user) rpc('app_logout', { p_token: user.token }).catch(() => {});
+    localStorage.removeItem('csr-session'); onAuth(null);
+  },
   delCourse(id) {
     if (!confirm('تحذف الكورس ده من المسار؟')) return;
     const t = track(viewTid); t.courses = t.courses.filter(c => c.id !== id); dropCourse(id); save(); viewTrack(viewTid);
@@ -1298,7 +1349,10 @@ app.addEventListener('mousemove', e => {
 app.addEventListener('mouseleave', () => { tip.hidden = true; });
 
 /* ---------- start ---------- */
-if (FIREBASE) { mode = 'load'; renderAcct(); route(); initCloud(); }
+if (CLOUD) {
+  let s = null; try { s = JSON.parse(localStorage.getItem('csr-session')); } catch (e) {}
+  onAuth(s && s.u && s.t ? { id: s.u, token: s.t } : null);
+}
 else { renderAcct(); route(); startBg(); }
 </script>
 </body>
