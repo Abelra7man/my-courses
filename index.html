@@ -231,6 +231,33 @@
   }
   #scanbox { position: fixed; left: -9999px; top: 0; width: 200px; height: 113px; overflow: hidden; }
 
+  /* account */
+  body.gate .top nav { display: none; }
+  .acct { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .acct .who { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+  .sync { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .sync.ok { background: var(--beg); }
+  .sync.saving { background: var(--mid); }
+  .sync.err { background: var(--danger); }
+  .login { max-width: 420px; margin: 5vh auto 0; padding: 32px 28px; display: flex; flex-direction: column; gap: 12px; text-align: center; }
+  .login h1 { font-size: 24px; }
+  .login p { color: var(--muted); font-size: 14.5px; }
+  .login .btn { justify-content: center; height: 42px; }
+  .login .in { height: 42px; }
+  .login form { display: flex; flex-direction: column; gap: 10px; }
+  .login .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .login .or { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; }
+  .login .or::before, .login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .login .links { display: flex; justify-content: space-between; }
+  .login .err { min-height: 1.6em; }
+  .loading { text-align: center; color: var(--muted); padding: 18vh 0; }
+  .notice { padding: 12px 16px; margin-top: 18px; border-inline-start: 4px solid var(--danger); font-size: 14.5px; }
+  @media (max-width: 600px) {
+    .top-in { gap: 8px; padding: 0 12px; }
+    .top nav a { padding: 6px 10px; }
+    .acct .who { display: none; }
+  }
+
   @media (max-width: 900px) {
     .row { grid-template-columns: 38px minmax(0, 1fr); }
     .row .act { grid-column: 1 / -1; }
@@ -247,6 +274,7 @@
     <a href="#" data-nav="home">مساراتي</a>
     <a href="#dashboard" data-nav="dash">الداشبورد</a>
   </nav>
+  <div class="acct" id="acct"></div>
 </div></header>
 <main id="app" class="wrap"></main>
 <div id="scanbox" aria-hidden="true"></div>
@@ -328,22 +356,41 @@ const CLOUD_EXTRA = `<div class="grid2">
 const DONE_AT = 0.8;
 
 /* ---------- store ---------- */
+/* The Firebase web config object goes here. It is a public identifier, not a secret: access is
+   controlled by the Firestore rules. null = no accounts, progress stays on this device only. */
+const FIREBASE = null;
 const KEY = 'csr-v2';
-let S = {};
-try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
-function normalize() {
-  S.courses = S.courses || {}; S.vids = S.vids || {}; S.days = S.days || {}; S.manual = S.manual || {};
-  if (!('last' in S)) S.last = null;
-  if (!Array.isArray(S.tracks)) { S.tracks = [seedCloud()]; S.tdays = { cloud: Object.assign({}, S.days) }; }
-  S.tdays = S.tdays || {};
+let S = {}, user = null, mode = 'guest';   // mode: guest | gate (login page) | load | user
+const lsKey = () => user ? KEY + ':' + user.uid : KEY;
+function normalize(o = S) {
+  o.courses = o.courses || {}; o.vids = o.vids || {}; o.days = o.days || {}; o.manual = o.manual || {}; o.cm = o.cm || {};
+  if (!('last' in o)) o.last = null;
+  if (!Array.isArray(o.tracks)) {
+    /* data saved before tracks existed belonged to the Cloud Security roadmap; a new visitor starts with no tracks */
+    const legacy = Object.keys(o.courses).length || Object.keys(o.manual).length;
+    o.tracks = legacy ? [seedCloud()] : [];
+    if (legacy) o.tdays = { cloud: Object.assign({}, o.days) };
+  }
+  o.tdays = o.tdays || {};
+  for (const cid in o.courses) {
+    const c = o.courses[cid];
+    if (c.lastVid && !o.cm[cid]) o.cm[cid] = { v: c.lastVid, at: c.lastAt || 0 };
+    delete c.lastVid; delete c.lastAt;
+  }
+  if (o.tracks.length && !o.sAt) o.sAt = 1;
+  return o;
 }
-normalize();
-let dirty = false;
-function save() { dirty = false; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function loadLocal() { S = {}; try { S = JSON.parse(localStorage.getItem(lsKey())) || {}; } catch (e) {} normalize(); }
+loadLocal();
+let dirty = false, urgent = false;
+function saveLocal() { try { localStorage.setItem(lsKey(), JSON.stringify(S)); } catch (e) {} }
+function save() { if (mode === 'gate' || mode === 'load') return; dirty = false; saveLocal(); queuePush(urgent); urgent = false; }
 function touch() { dirty = true; }
+/* call on any change to tracks, sections, courses, links or manual ticks: the newest structure wins when devices sync */
+function struct() { S.sAt = Date.now(); urgent = true; }
 setInterval(() => { if (dirty) save(); }, 4000);
 addEventListener('pagehide', save);
-document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); if (pushT) pushNow(); } });
 
 const track = id => S.tracks.find(t => t.id === id);
 function find(cid) { for (const t of S.tracks) { const c = t.courses.find(c => c.id === cid); if (c) return { t, c }; } return null; }
@@ -468,17 +515,18 @@ async function fetchPlaylist(listId) {
 async function fetchTitles(cid) {
   const c = S.courses[cid]; if (!c) return;
   const todo = c.videos.filter(v => !v.title && !v.bad);
-  let i = 0;
+  let i = 0, n = 0;
   const work = async () => {
     while (i < todo.length) {
       const v = todo[i++];
       try {
         const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.id));
-        if (r.ok) { v.title = (await r.json()).title; touch(); refresh(cid); }
+        if (r.ok) { v.title = (await r.json()).title; n++; touch(); refresh(cid); }
       } catch (e) {}
     }
   };
   await Promise.all(Array.from({ length: 6 }, work));
+  if (n) { cmark(cid); save(); }
 }
 const scanning = {};
 let scanChain = Promise.resolve();
@@ -506,7 +554,209 @@ async function doScan(cid) {
       }
       touch(); refresh(cid);
     }
-  } finally { try { p.destroy(); } catch (e) {} }
+  } finally { try { p.destroy(); } catch (e) {} cmark(cid); }
+}
+
+/* ---------- account + sync ---------- */
+/* Cloud layout: users/{uid} holds the main state as one JSON string; users/{uid}/courses/{cid} holds each
+   course's video list. JSON strings because Firestore cannot store arrays of arrays (the watched intervals). */
+let fb = null, unsub = [], pushT = null, pushDue = 0, syncState = '', notice = '';
+const cDirty = {};
+let DEV = localStorage.getItem('csr-dev');
+if (!DEV) { DEV = uid('d'); try { localStorage.setItem('csr-dev', DEV); } catch (e) {} }
+const SYNC_T = { ok: 'متزامن مع حسابك', saving: 'جاري الحفظ في حسابك…', err: 'الحفظ في الحساب فشل، هيتعاد تلقائي' };
+const cmark = cid => { cDirty[cid] = 1; urgent = true; };
+const mainOf = () => ({ tracks: S.tracks, vids: S.vids, days: S.days, tdays: S.tdays, manual: S.manual, last: S.last, cm: S.cm, sAt: S.sAt || 0 });
+function setSync(s) { syncState = s; const el = $('#sync'); if (el) { el.className = 'sync ' + s; el.title = SYNC_T[s] || ''; } }
+
+/* merging two devices: watched intervals are unioned, a later reset wins, structure is newest-wins */
+function mergeVid(a, b) {
+  if (!a) return b; if (!b) return a;
+  const ra = a.rt || 0, rb = b.rt || 0;
+  if (ra !== rb) return ra > rb ? a : b;
+  const o = { iv: [] };
+  (a.iv || []).concat(b.iv || []).forEach(x => addIv(o, x[0], x[1]));
+  const n = (a.at || 0) >= (b.at || 0) ? a : b;
+  if (n.pos != null) o.pos = n.pos;
+  if (n.at) o.at = n.at;
+  if (a.done || b.done) o.done = true;
+  if (a.manual || b.manual) o.manual = true;
+  const da = Math.min(a.doneAt || Infinity, b.doneAt || Infinity);
+  if (isFinite(da)) o.doneAt = da;
+  if (ra) o.rt = ra;
+  return o;
+}
+function mergeDays(a, b) { const o = Object.assign({}, a); for (const k in b) o[k] = Math.max(o[k] || 0, b[k]); return o; }
+function mergeMain(R) {
+  for (const id in R.vids || {}) S.vids[id] = mergeVid(S.vids[id], R.vids[id]);
+  S.days = mergeDays(S.days, R.days || {});
+  for (const t in R.tdays || {}) S.tdays[t] = mergeDays(S.tdays[t] || {}, R.tdays[t]);
+  for (const c in R.cm || {}) if (!S.cm[c] || (R.cm[c].at || 0) > (S.cm[c].at || 0)) S.cm[c] = R.cm[c];
+  if ((R.sAt || 0) > (S.sAt || 0)) { S.tracks = R.tracks || []; S.manual = R.manual || {}; S.sAt = R.sAt; }
+  if (R.last && (!S.last || (R.last.at || 0) > (S.last.at || 0))) S.last = R.last;
+}
+function mergeCourse(cid, R) {
+  const L = S.courses[cid];
+  if (!L || !L.videos) { R.sy = true; S.courses[cid] = R; return; }
+  const win = (R.at || R.addedAt || 0) > (L.at || L.addedAt || 0) ? R : L, lose = win === R ? L : R;
+  const m = Object.fromEntries((lose.videos || []).map(v => [v.id, v]));
+  win.videos.forEach(v => {
+    const o = m[v.id]; if (!o) return;
+    if (!v.title && o.title) v.title = o.title;
+    if (!v.dur && o.dur) v.dur = o.dur;
+    if (o.bad && !v.dur) { v.bad = true; v.err = o.err; }
+  });
+  win.sy = true; S.courses[cid] = win;
+}
+/* bring in tracks that were created on this device before signing in */
+function adopt(A) {
+  A.tracks.forEach(t => { if (!track(t.id)) S.tracks.push(t); });
+  for (const cid in A.courses) if (!S.courses[cid]) { const c = A.courses[cid]; delete c.sy; S.courses[cid] = c; cDirty[cid] = 1; }
+  for (const id in A.vids) S.vids[id] = mergeVid(S.vids[id], A.vids[id]);
+  S.days = mergeDays(S.days, A.days);
+  for (const t in A.tdays) S.tdays[t] = mergeDays(S.tdays[t] || {}, A.tdays[t]);
+  Object.assign(S.manual, A.manual);
+  for (const c in A.cm) if (!S.cm[c]) S.cm[c] = A.cm[c];
+  if (!S.last) S.last = A.last;
+  S.sAt = Date.now();
+}
+function queuePush(urg) {
+  if (mode !== 'user' || !fb) return;
+  const due = Date.now() + (urg ? 1500 : 30000);
+  if (pushT && due >= pushDue) return;
+  clearTimeout(pushT); pushDue = due; pushT = setTimeout(pushNow, due - Date.now());
+}
+async function pushNow() {
+  clearTimeout(pushT); pushT = null;
+  if (!user || !fb) return;
+  const { F, db } = fb, ref = F.doc(db, 'users', user.uid), ids = Object.keys(cDirty);
+  setSync('saving');
+  try {
+    await Promise.all(ids.map(cid => {
+      delete cDirty[cid];
+      const c = S.courses[cid], d = F.doc(ref, 'courses', cid);
+      if (!c || !c.videos) return F.deleteDoc(d);
+      const o = Object.assign({}, c); delete o.sy; c.sy = true;
+      return F.setDoc(d, { json: JSON.stringify(o), dev: DEV, at: F.serverTimestamp() });
+    }));
+    await F.setDoc(ref, { main: JSON.stringify(mainOf()), dev: DEV, at: F.serverTimestamp() });
+    setSync('ok');
+  } catch (e) {
+    console.error(e);
+    ids.forEach(cid => { cDirty[cid] = 1; });
+    setSync('err'); if (mode === 'user') { pushDue = 0; queuePush(false); }
+  }
+}
+async function firstSync() {
+  const { F, db } = fb, ref = F.doc(db, 'users', user.uid);
+  const snap = await F.getDoc(ref);
+  if (snap.exists() && snap.data().main) mergeMain(JSON.parse(snap.data().main));
+  const seen = {};
+  (await F.getDocs(F.collection(ref, 'courses'))).forEach(d => { seen[d.id] = 1; mergeCourse(d.id, JSON.parse(d.data().json)); });
+  for (const cid in S.courses) if (!seen[cid]) { if (S.courses[cid].sy) delete S.courses[cid]; else cDirty[cid] = 1; }
+  let anon = null;
+  try { anon = normalize(JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) {}
+  if (anon && anon.tracks.length && confirm('فيه مسارات محفوظة على الجهاز ده من غير حساب. تضيفها لحسابك؟')) { adopt(anon); localStorage.removeItem(KEY); }
+  normalize(); saveLocal();
+  await pushNow();
+  unsub.push(F.onSnapshot(ref, s => {
+    if (s.metadata.hasPendingWrites || !s.exists()) return;
+    const d = s.data(); if (d.dev === DEV || !d.main) return;
+    mergeMain(JSON.parse(d.main)); saveLocal(); soft();
+  }));
+  unsub.push(F.onSnapshot(F.collection(ref, 'courses'), qs => {
+    let ch = false;
+    qs.docChanges().forEach(c => {
+      if (c.doc.metadata.hasPendingWrites) return;
+      const id = c.doc.id, d = c.doc.data();
+      if (c.type === 'removed') { if (S.courses[id] && S.courses[id].sy && !cDirty[id]) { delete S.courses[id]; ch = true; } }
+      else if (d.dev !== DEV) { mergeCourse(id, JSON.parse(d.json)); ch = true; }
+    });
+    if (ch) { saveLocal(); soft(); startBg(); }
+  }));
+}
+/* re-render after another device changed something, without disturbing a playing video or a form being typed in */
+function soft() {
+  if (view === 'course') {
+    if (!cur || !find(cur.cid) || !S.courses[cur.cid]) return route();
+    patchList(); renderHead(); return;
+  }
+  if (typing()) return;
+  if (view === 'track') return track(viewTid) ? viewTrack(viewTid) : route();
+  if (view === 'dash') return viewDash(dashScope === 'all' || track(dashScope) ? dashScope : 'all');
+  if (view === 'home') viewHome();
+}
+function startBg() { Object.keys(S.courses).forEach(cid => { if (find(cid)) { fetchTitles(cid); scan(cid); } }); }
+function stopSync() { unsub.forEach(f => f()); unsub = []; clearTimeout(pushT); pushT = null; }
+async function initCloud() {
+  try {
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-';
+    const [A, U, F] = await Promise.all(['app', 'auth', 'firestore'].map(m => import(base + m + '.js')));
+    const fa = A.initializeApp(FIREBASE);
+    fb = { U, F, auth: U.getAuth(fa), db: F.getFirestore(fa) };
+    U.onAuthStateChanged(fb.auth, onAuth);
+  } catch (e) {
+    console.error(e); fb = null; mode = 'guest'; loadLocal();
+    notice = 'مقدرتش أوصل لخدمة الحسابات، فالتقدم هيتحفظ على الجهاز ده بس. حدّث الصفحة لما النت يرجع.';
+    renderAcct(); route(); startBg();
+  }
+}
+async function onAuth(u) {
+  leaveCourse(); stopSync();
+  user = u || null; notice = '';
+  if (!u) {
+    if (localStorage.getItem('csr-guest')) { mode = 'guest'; loadLocal(); renderAcct(); route(); startBg(); }
+    else { mode = 'gate'; S = normalize({}); renderAcct(); route(); }
+    return;
+  }
+  localStorage.removeItem('csr-guest');
+  mode = 'load'; renderAcct(); route();
+  loadLocal();
+  let ok = true;
+  try { await firstSync(); } catch (e) {
+    console.error(e); ok = false;
+    notice = 'مقدرتش أحمّل بياناتك من الحساب (' + esc(e.code || e.message || 'خطأ') + '). اللي ظاهر هو المحفوظ على الجهاز ده.';
+  }
+  mode = 'user'; renderAcct(); setSync(ok ? 'ok' : 'err'); route(); startBg();
+}
+function renderAcct() {
+  document.body.classList.toggle('gate', mode === 'gate' || mode === 'load');
+  const el = $('#acct');
+  if (mode === 'user' && user) el.innerHTML = `<span class="sync ${syncState}" id="sync" title="${SYNC_T[syncState] || ''}"></span>
+    <span class="who">${esc(user.displayName || user.email || '')}</span><button class="btn ghost" data-a="logout">خروج</button>`;
+  else if (mode === 'guest' && fb) el.innerHTML = '<button class="btn" data-a="login">تسجيل الدخول</button>';
+  else el.innerHTML = '';
+}
+const AUTH_ERR = {
+  'auth/invalid-credential': 'الإيميل أو كلمة السر غلط.', 'auth/wrong-password': 'الإيميل أو كلمة السر غلط.',
+  'auth/user-not-found': 'مفيش حساب بالإيميل ده. اضغط "حساب جديد".', 'auth/invalid-email': 'الإيميل مش مكتوب صح.',
+  'auth/email-already-in-use': 'الإيميل ده له حساب بالفعل. اضغط "دخول".', 'auth/weak-password': 'كلمة السر لازم 6 حروف على الأقل.',
+  'auth/popup-blocked': 'المتصفح منع نافذة Google. اسمح بالنوافذ المنبثقة وجرّب تاني.',
+  'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '',
+  'auth/network-request-failed': 'مفيش اتصال بالإنترنت.', 'auth/too-many-requests': 'محاولات كتير. استنى شوية وجرّب تاني.',
+  'auth/unauthorized-domain': 'الدومين ده مش مضاف في إعدادات Firebase.', 'auth/operation-not-allowed': 'طريقة الدخول دي مش مفعّلة في Firebase.',
+};
+function lerr(msg) { const el = $('#lerr'); if (el) el.textContent = msg || ''; }
+async function authDo(fn) {
+  lerr('');
+  try { await fn(); } catch (e) { console.error(e); lerr(e.code in AUTH_ERR ? AUTH_ERR[e.code] : 'حصلت مشكلة: ' + (e.code || e.message)); }
+}
+function viewLogin() {
+  view = 'login'; app.className = 'wrap';
+  app.innerHTML = `<div class="card login">
+    <h1>أهلاً بيك في كورساتي</h1>
+    <p>سجّل دخولك عشان تقدمك يتحفظ في حسابك وتلاقيه على اللابتوب والموبايل.</p>
+    <button class="btn" data-a="google">الدخول بحساب Google</button>
+    <div class="or">أو بالإيميل</div>
+    <form data-f="email">
+      <input class="in" type="email" name="email" dir="ltr" placeholder="الإيميل" autocomplete="email" required>
+      <input class="in" type="password" name="pass" dir="ltr" placeholder="كلمة السر" autocomplete="current-password" minlength="6" required>
+      <div class="two"><button class="btn primary">دخول</button><button type="button" class="btn" data-a="signup">حساب جديد</button></div>
+    </form>
+    <p class="err" id="lerr" role="alert"></p>
+    <div class="links"><button class="btn ghost" data-a="reset">نسيت كلمة السر؟</button>
+      <button class="btn ghost" data-a="guest">كمّل من غير حساب</button></div>
+  </div>`;
 }
 
 /* ---------- router ---------- */
@@ -527,6 +777,8 @@ function route() {
   const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
   leaveCourse();
   $('#tip').hidden = true; editing = false;
+  if (mode === 'gate') return viewLogin();
+  if (mode === 'load') { view = 'load'; app.className = 'wrap'; app.innerHTML = '<p class="loading">جاري تحميل بياناتك…</p>'; return; }
   if (a === 'course' && find(b) && S.courses[b]) viewCourse(b);
   else if (a === 'track' && track(b)) viewTrack(b);
   else if (a === 'dashboard') viewDash(b && track(b) ? b : 'all');
@@ -559,7 +811,9 @@ function viewHome() {
   }).join('');
   app.innerHTML = `
     <div class="head"><h1>مساراتي</h1>
-      <p>كل مسار هدف بتشتغل عليه. ضيف كورساته من YouTube، اتفرج عليها من هنا، والتقدم بيتحسب لوحده.</p></div>
+      <p>${S.tracks.length ? 'كل مسار هدف بتشتغل عليه. ضيف كورساته من YouTube، اتفرج عليها من هنا، والتقدم بيتحسب لوحده.'
+        : 'لسه مفيش مسارات. ابدأ أول مسار: اكتب الحاجة اللي عايز تتعلمها، وبعدها ضيف كورساتها من YouTube.'}</p></div>
+    ${notice ? `<div class="card notice">${notice}</div>` : ''}
     ${resumeHTML()}
     <div class="tracks">${cards}
       <details class="card tcard new" ${S.tracks.length ? '' : 'open'}>
@@ -568,6 +822,7 @@ function viewHome() {
           <input class="in" name="name" placeholder="اسم المسار، مثلاً: اللغة الإنجليزية" required maxlength="80">
           <input class="in" name="goal" placeholder="الهدف (اختياري)، مثلاً: أوصل B2 في 6 شهور" maxlength="200">
           <button class="btn primary" style="align-self:flex-start">إنشاء المسار</button>
+          ${track('cloud') ? '' : '<button type="button" class="btn ghost" data-a="template" style="align-self:flex-start">أو ابدأ من قالب جاهز: Cloud Security</button>'}
         </form>
       </details>
     </div>
@@ -671,8 +926,8 @@ async function setLink(cid, url) {
     const ids = p.kind === 'playlist' ? await fetchPlaylist(p.id) : [p.id];
     if (!find(cid)) return;
     const old = S.courses[cid], keep = old ? Object.fromEntries(old.videos.map(v => [v.id, v])) : {};
-    S.courses[cid] = { url: url.trim(), kind: p.kind, list: p.id, videos: ids.map(id => keep[id] || { id }), addedAt: Date.now() };
-    delete S.manual[cid];
+    S.courses[cid] = { url: url.trim(), kind: p.kind, list: p.id, videos: ids.map(id => keep[id] || { id }), addedAt: Date.now(), at: Date.now() };
+    delete S.manual[cid]; struct(); cmark(cid);
     save(); ui[cid] = {}; rerow(cid, true);
     fetchTitles(cid); scan(cid);
   } catch (e) {
@@ -682,11 +937,13 @@ async function setLink(cid, url) {
   }
 }
 function dropCourse(cid) {
-  delete S.courses[cid]; delete S.manual[cid]; delete ui[cid];
+  delete S.courses[cid]; delete S.manual[cid]; delete S.cm[cid]; delete ui[cid];
   if (S.last && S.last.cid === cid) S.last = null;
+  cmark(cid); struct();
 }
 const FORMS = {
   link: (cid, d) => setLink(cid, d.url),
+  email: (_, d) => authDo(() => fb.U.signInWithEmailAndPassword(fb.auth, d.email.trim(), d.pass)),
   addTrack(_, d) {
     const t = { id: uid('t'), name: d.name.trim(), goal: (d.goal || '').trim(), sections: [{ id: uid('s'), title: '' }], courses: [] };
     S.tracks.push(t); save(); location.hash = '#track/' + t.id;
@@ -704,12 +961,13 @@ const FORMS = {
 app.addEventListener('submit', e => {
   const f = e.target.closest('form[data-f]'); if (!f) return;
   e.preventDefault();
+  if (!/^(email|link)$/.test(f.dataset.f)) struct();
   FORMS[f.dataset.f](f.dataset.id, Object.fromEntries(new FormData(f)));
 });
 app.addEventListener('change', e => {
   const m = e.target.closest('[data-man]'); if (!m) return;
   if (m.checked) S.manual[m.dataset.man] = true; else delete S.manual[m.dataset.man];
-  save(); rerow(m.dataset.man, true);
+  struct(); save(); rerow(m.dataset.man, true);
 });
 const ACTIONS = {
   edit() { editing = !editing; viewTrack(viewTid); },
@@ -717,8 +975,22 @@ const ACTIONS = {
   linkCancel(id) { ui[id] = {}; rerow(id, true); },
   linkDel(id) {
     if (!confirm('تحذف رابط الكورس ده؟ اللي اتفرجت عليه هيفضل محفوظ لو رجّعت نفس الرابط.')) return;
-    delete S.courses[id]; ui[id] = {}; save(); rerow(id, true);
+    delete S.courses[id]; ui[id] = {}; cmark(id); struct(); save(); rerow(id, true);
   },
+  template() { if (track('cloud')) return; S.tracks.push(seedCloud()); struct(); save(); location.hash = '#track/cloud'; },
+  google() { authDo(() => fb.U.signInWithPopup(fb.auth, new fb.U.GoogleAuthProvider())); },
+  signup() {
+    const f = $('form[data-f="email"]'); if (!f.reportValidity()) return;
+    authDo(() => fb.U.createUserWithEmailAndPassword(fb.auth, f.email.value.trim(), f.pass.value));
+  },
+  reset() {
+    const em = $('form[data-f="email"]').email.value.trim();
+    if (!em) return lerr('اكتب إيميلك في الخانة الأول.');
+    authDo(async () => { await fb.U.sendPasswordResetEmail(fb.auth, em); lerr('لو الإيميل ده له حساب، هتوصلك رسالة لتغيير كلمة السر.'); });
+  },
+  guest() { try { localStorage.setItem('csr-guest', '1'); } catch (e) {} mode = 'guest'; loadLocal(); renderAcct(); route(); startBg(); },
+  login() { localStorage.removeItem('csr-guest'); leaveCourse(); mode = 'gate'; renderAcct(); route(); },
+  async logout() { save(); await Promise.race([pushNow(), sleep(4000)]); fb.U.signOut(fb.auth); },
   delCourse(id) {
     if (!confirm('تحذف الكورس ده من المسار؟')) return;
     const t = track(viewTid); t.courses = t.courses.filter(c => c.id !== id); dropCourse(id); save(); viewTrack(viewTid);
@@ -740,7 +1012,7 @@ const ACTIONS = {
   export() { exportData(); },
   import() { $('#importFile').click(); },
 };
-app.addEventListener('click', e => {
+document.addEventListener('click', e => {
   const t = e.target.closest('[data-a]');
   if (t && ACTIONS[t.dataset.a]) ACTIONS[t.dataset.a](t.dataset.id);
 });
@@ -776,8 +1048,11 @@ function patchList() {
   if (+el.dataset.bad !== vs.filter(v => v.bad).length) return renderList();
   vs.forEach((v, i) => {
     const it = $(`[data-vi="${v.id}"]`, el); if (!it) return;
+    const f = vfrac(v.id, v.dur), done = isDone(v.id);
     $('b', it).textContent = v.title || 'فيديو ' + (i + 1);
-    $('small', it).textContent = metaText(v, vfrac(v.id, v.dur), isDone(v.id));
+    $('small', it).textContent = metaText(v, f, done);
+    $('.mini i', it).style.width = (done ? 1 : f) * 100 + '%';
+    $('.ck', it).textContent = done ? '✓' : '';
   });
 }
 function renderHead() {
@@ -800,7 +1075,7 @@ function renderNow() {
 function setCurrent(id) {
   const co = S.courses[cur.cid];
   cur.vid = id; cur.lastT = null;
-  co.lastVid = id; S.last = { cid: cur.cid, vid: id }; touch();
+  S.cm[cur.cid] = { v: id, at: Date.now() }; S.last = { cid: cur.cid, vid: id, at: Date.now() }; touch();
   document.querySelectorAll('.vi.cur').forEach(x => x.classList.remove('cur'));
   const it = $(`[data-vi="${id}"]`);
   if (it) { it.classList.add('cur'); const box = $('#vbox'); if (box) box.scrollTop += it.getBoundingClientRect().top - box.getBoundingClientRect().top - 60; }
@@ -817,8 +1092,9 @@ function toggleMark() {
   const s = V(v.id);
   if (s.done || s.manual) {
     if (!confirm('ده هيمسح تقدمك في الفيديو ده. تكمل؟')) return;
-    S.vids[v.id] = { iv: [] };
+    S.vids[v.id] = { iv: [], rt: Date.now() };
   } else { s.manual = true; s.doneAt = Date.now(); }
+  urgent = true;
   save(); renderList(); renderHead(); renderNow();
 }
 function tick() {
@@ -827,7 +1103,7 @@ function tick() {
   const vd = p.getVideoData && p.getVideoData();
   if (!vd || vd.video_id !== v.id) { cur.lastT = null; return; }
   const d = p.getDuration();
-  if (d > 0 && v.dur !== Math.round(d)) { v.dur = Math.round(d); touch(); }
+  if (d > 0 && v.dur !== Math.round(d)) { v.dur = Math.round(d); cmark(cur.cid); touch(); }
   if (p.getPlayerState() !== 1) { cur.lastT = null; return; }
   const t = p.getCurrentTime(), now = performance.now(), s = V(v.id), co = S.courses[cur.cid];
   if (cur.lastT != null) {
@@ -840,13 +1116,13 @@ function tick() {
     }
   }
   cur.lastT = t; cur.lastNow = now;
-  s.pos = t; s.at = Date.now(); co.lastAt = s.at; touch();
+  s.pos = t; s.at = Date.now(); S.cm[cur.cid] = { v: v.id, at: s.at }; touch();
   const newly = checkDone(v.id, v.dur);
   const f = vfrac(v.id, v.dur), done = isDone(v.id);
   const bar = $('#nowbar'); if (bar) bar.style.width = f * 100 + '%';
   const txt = $('#nowtxt'); if (txt) txt.textContent = nowText(f, done);
   const mini = $(`[data-vi="${v.id}"] .mini i`); if (mini) mini.style.width = (done ? 1 : f) * 100 + '%';
-  if (newly) { save(); renderList(); renderNow(); }
+  if (newly) { urgent = true; save(); renderList(); renderNow(); }
   renderHead();
 }
 function onState(e) {
@@ -861,7 +1137,7 @@ function onState(e) {
 }
 function onPErr(e) {
   const v = curVideo(); if (!v) return;
-  if ([100, 101, 150].includes(e.data)) { v.bad = true; v.err = e.data; save(); renderList(); renderHead(); }
+  if ([100, 101, 150].includes(e.data)) { v.bad = true; v.err = e.data; cmark(cur.cid); save(); renderList(); renderHead(); }
   const el = $('#now');
   if (el) el.innerHTML = `<h2>${esc(v.title || 'فيديو')}</h2><p class="muted">الفيديو ده مش متاح للعرض جوه الصفحة.
     <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">افتحه على YouTube</a></p>`;
@@ -883,7 +1159,7 @@ async function viewCourse(cid) {
       <div class="card list" id="vbox"><div class="list-h">فيديوهات الكورس</div><div id="vlist"></div></div>
     </div>`;
   const ok = co.videos.filter(v => !v.bad);
-  const start = ok.find(v => v.id === co.lastVid) || ok.find(v => !isDone(v.id)) || ok[0];
+  const start = ok.find(v => v.id === (S.cm[cid] || {}).v) || ok.find(v => !isDone(v.id)) || ok[0];
   renderHead();
   if (!start) { renderList(); $('#now').innerHTML = '<p class="muted">مفيش فيديوهات متاحة في الرابط ده.</p>'; return; }
   cur.vid = start.id; renderList(); setCurrent(start.id);
@@ -964,7 +1240,7 @@ function viewDash(scope) {
       <td>${st.nd} / ${st.n}</td>
       <td>${st.known ? hm(st.w) + ' من ' + hm(st.t) : '—'}</td>
       <td class="p"><div class="bar"><i style="width:${st.frac * 100}%"></i></div><small>${Math.round(st.frac * 100)}%${st.done ? ' · مكتمل' : ''}</small></td>
-      <td>${ago(co.lastAt)}</td>
+      <td>${ago((S.cm[c.id] || {}).at)}</td>
       <td><a class="btn" href="#course/${c.id}">فتح</a></td></tr>`).join('');
   const manualDone = items.filter(x => !x.st.has && x.st.done).length, noLink = items.length - linked.length;
 
@@ -1008,7 +1284,8 @@ app.addEventListener('change', async e => {
     const x = JSON.parse(await e.target.files[0].text());
     if (!x || typeof x.courses !== 'object' || typeof x.vids !== 'object') throw 0;
     if (!confirm('ده هيستبدل التقدم الحالي بالملف. تكمل؟')) return;
-    S = x; normalize(); save(); viewDash('all');
+    S = x; normalize(); Object.keys(S.courses).forEach(cid => { delete S.courses[cid].sy; cmark(cid); });
+    struct(); save(); viewDash('all');
   } catch (err) { alert('الملف ده مش نسخة احتياطية صحيحة.'); }
 });
 const tip = $('#tip');
@@ -1021,8 +1298,8 @@ app.addEventListener('mousemove', e => {
 app.addEventListener('mouseleave', () => { tip.hidden = true; });
 
 /* ---------- start ---------- */
-route();
-Object.keys(S.courses).forEach(cid => { if (find(cid)) { fetchTitles(cid); scan(cid); } });
+if (FIREBASE) { mode = 'load'; renderAcct(); route(); initCloud(); }
+else { renderAcct(); route(); startBg(); }
 </script>
 </body>
 </html>
