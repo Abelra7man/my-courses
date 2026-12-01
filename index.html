@@ -245,6 +245,7 @@
   .login .btn { justify-content: center; height: 42px; }
   .login .in { height: 42px; }
   .login form { display: flex; flex-direction: column; gap: 10px; }
+  .tpl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13.5px; color: var(--muted); }
   .login .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .login .or { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 10px; }
   .login .or::before, .login .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -322,15 +323,83 @@ const CLOUD_PHASES = [
       ['Azure Security', 'أمن Azure', 'adv', ['AZ-500 بالعربي']],
     ]},
 ];
-function seedCloud() {
-  const t = { id: 'cloud', name: 'Cloud Security', extra: 'cloud', sections: [], courses: [],
-    goal: 'من الصفر لمستوى junior في تأمين الـ cloud، للشغل في الخليج وأوروبا. حوالي سنتين بمعدل 8–10 ساعات في الأسبوع.' };
-  CLOUD_PHASES.forEach((p, i) => {
+const ENGLISH_PHASES = [
+  { title: 'الأساس (A1–A2)', dur: '2–3 شهور', note: ['الهدف', 'تفهم جمل بسيطة وتعرّف نفسك وتتكلم عن يومك. لو مستواك أعلى من كده، ابدأ من المرحلة 2.'],
+    rows: [
+      ['Grammar Basics', 'القواعد من الصفر', 'beg', ['قواعد اللغة الإنجليزية من الصفر كورس كامل', 'English grammar for beginners full course']],
+      ['Core Vocabulary', 'أهم الكلمات المستخدمة', 'beg', ['Oxford 3000 words with pronunciation', '1000 most common English words']],
+      ['Pronunciation', 'النطق ومخارج الحروف', 'beg', ['BBC Learning English The Sounds of English', 'English pronunciation course for beginners']],
+      ['Beginner Listening', 'الاستماع للمبتدئين', 'beg', ["VOA Learning English Let's Learn English Level 1", 'English listening practice A2']],
+    ]},
+  { title: 'المتوسط (B1–B2)', dur: '4–6 شهور', note: ['الهدف', 'تتابع فيديو أو كورس تقني بالإنجليزي من غير ترجمة، وتتكلم 10 دقايق في موضوع تعرفه.'],
+    rows: [
+      ['Intermediate Grammar', 'قواعد المستوى المتوسط', 'mid', ['English grammar B1 B2 full course', 'English tenses complete course']],
+      ['Listening', 'الاستماع', 'mid', ['BBC 6 Minute English playlist', 'English listening practice B1 B2']],
+      ['Speaking & Fluency', 'المحادثة والطلاقة', 'mid', ['English shadowing practice B1', 'English conversation practice intermediate']],
+      ['Phrasal Verbs & Vocabulary', 'الأفعال المركبة والمفردات', 'mid', ['English phrasal verbs course', 'English vocabulary B2 playlist']],
+      ['Writing', 'الكتابة', 'mid', ['English writing course for intermediate learners', 'how to write a paragraph in English']],
+    ]},
+  { title: 'إنجليزي الشغل', dur: '2–3 شهور', note: ['الهدف', 'CV وإنترفيو كامل بالإنجليزي، وإيميلات شغل من غير مساعدة.'],
+    rows: [
+      ['Business English', 'إنجليزي بيئة العمل', 'mid', ['Business English full course', 'English for meetings and presentations']],
+      ['Job Interviews', 'مقابلات الشغل', 'mid', ['job interview in English questions and answers', 'tell me about yourself interview answer English']],
+      ['Professional Emails', 'إيميلات الشغل', 'mid', ['professional email writing in English course']],
+      ['English for IT', 'الإنجليزي التقني', 'mid', ['English for IT professionals course', 'cybersecurity vocabulary English']],
+    ]},
+  { title: 'الشهادة', dur: '2–3 شهور', note: ['ملحوظة', 'IELTS مطلوبة للهجرة والدراسة في أوروبا. لو هدفك شغل بس، اسأل الأول هل الشركة أو التأشيرة طالباها.'],
+    rows: [
+      ['IELTS Listening & Reading', 'الاستماع والقراءة', 'adv', ['IELTS listening full course', 'IELTS reading tips and strategies']],
+      ['IELTS Writing', 'الكتابة', 'adv', ['IELTS writing task 2 full course', 'IELTS writing task 1 academic']],
+      ['IELTS Speaking', 'المحادثة', 'adv', ['IELTS speaking band 7 full course', 'IELTS speaking mock test']],
+    ]},
+];
+const GERMAN_PHASES = [
+  { title: 'A1', dur: '2–3 شهور', note: ['الهدف', 'تعرّف نفسك، تسأل وتجاوب أسئلة بسيطة، وتعدّي امتحان Goethe A1.'],
+    rows: [
+      ['German A1 Course', 'كورس A1 كامل', 'beg', ['تعلم اللغة الألمانية A1 من الصفر كورس كامل', 'Nicos Weg A1 Deutsch lernen']],
+      ['Alphabet & Pronunciation', 'الحروف والنطق', 'beg', ['نطق الحروف الألمانية للمبتدئين', 'German pronunciation for beginners']],
+      ['A1 Grammar', 'قواعد A1', 'beg', ['قواعد اللغة الألمانية A1 بالعربي', 'German A1 grammar der die das Akkusativ']],
+      ['A1 Listening', 'الاستماع', 'beg', ['Super Easy German playlist', 'German listening practice A1']],
+    ]},
+  { title: 'A2', dur: '3 شهور', note: ['الهدف', 'تتكلم عن الماضي وعن خططك، وتتصرف في المواقف اليومية.'],
+    rows: [
+      ['German A2 Course', 'كورس A2 كامل', 'beg', ['تعلم اللغة الألمانية A2 كورس كامل', 'Nicos Weg A2 Deutsch lernen']],
+      ['A2 Grammar', 'قواعد A2', 'beg', ['قواعد اللغة الألمانية A2 بالعربي', 'German A2 grammar Perfekt Dativ Nebensatz']],
+      ['A2 Listening & Speaking', 'الاستماع والمحادثة', 'beg', ['Easy German street interviews', 'German conversation practice A2']],
+    ]},
+  { title: 'B1', dur: '4–5 شهور', note: ['الهدف', 'شهادة B1. دي أول مستوى بيتطلب كتير في التأشيرات والإقامة في ألمانيا.'],
+    rows: [
+      ['German B1 Course', 'كورس B1 كامل', 'mid', ['تعلم اللغة الألمانية B1 كورس كامل', 'Nicos Weg B1 Deutsch lernen']],
+      ['B1 Grammar', 'قواعد B1', 'mid', ['Deutsch B1 Grammatik', 'German B1 grammar Konjunktiv II Passiv Relativsatz']],
+      ['B1 Listening', 'الاستماع', 'mid', ['Deutsch lernen mit Dialogen B1', 'Easy German podcast']],
+      ['B1 Exam Preparation', 'التحضير للامتحان', 'mid', ['Goethe Zertifikat B1 Prüfungsvorbereitung', 'B1 Sprechen Prüfung Beispiel', 'B1 Schreiben Brief Beispiel']],
+    ]},
+  { title: 'B2 والشغل', dur: '5–6 شهور', note: ['ملحوظة', 'شركات تقنية كتير في ألمانيا بتشتغل بالإنجليزي، بس الألماني بيفتح وظايف أكتر وبيسهّل الحياة هناك.'],
+    rows: [
+      ['German B2 Course', 'كورس B2 كامل', 'adv', ['Deutsch B2 Kurs komplett', 'تعلم اللغة الألمانية B2']],
+      ['German for Work', 'ألماني بيئة العمل', 'adv', ['Deutsch für den Beruf B2', 'Vorstellungsgespräch auf Deutsch Fragen und Antworten']],
+      ['German for IT', 'الألماني التقني', 'adv', ['Deutsch für IT Berufe Wortschatz', 'Bewerbung schreiben Deutsch Lebenslauf']],
+    ]},
+];
+/* ready-made tracks. pre keeps course ids unique across tracks; cloud keeps its old un-prefixed ids */
+const TEMPLATES = {
+  cloud: { name: 'Cloud Security', extra: 'cloud', pre: '', phases: CLOUD_PHASES,
+    goal: 'من الصفر لمستوى junior في تأمين الـ cloud، للشغل في الخليج وأوروبا. حوالي سنتين بمعدل 8–10 ساعات في الأسبوع.' },
+  english: { name: 'اللغة الإنجليزية', pre: 'en-', phases: ENGLISH_PHASES,
+    goal: 'من الأساس لمستوى B2 وإنجليزي شغل، وبعدها IELTS لو محتاجها. حوالي سنة بمعدل ساعة في اليوم.' },
+  german: { name: 'اللغة الألمانية', pre: 'de-', phases: GERMAN_PHASES,
+    goal: 'من الصفر لـ B1 ثم B2 للشغل في ألمانيا. حوالي سنة ونص بمعدل ساعة في اليوم.' },
+};
+function seedTrack(id) {
+  const d = TEMPLATES[id], t = { id, name: d.name, goal: d.goal, sections: [], courses: [] };
+  if (d.extra) t.extra = d.extra;
+  d.phases.forEach((p, i) => {
     t.sections.push({ id: 's' + i, title: p.title, dur: p.dur, note: p.note });
-    p.rows.forEach((r, j) => t.courses.push({ id: i + '-' + j, sec: 's' + i, name: r[0], sub: r[1], lvl: r[2], qs: r[3] }));
+    p.rows.forEach((r, j) => t.courses.push({ id: d.pre + i + '-' + j, sec: 's' + i, name: r[0], sub: r[1], lvl: r[2], qs: r[3] }));
   });
   return t;
 }
+const seedCloud = () => seedTrack('cloud');
 const CLOUD_EXTRA = `<div class="grid2">
   <section class="card box skip"><h3>ملوش لازمة بسبب الـ AI</h3><ul>
     <li>كورسات برمجة طويلة أو data structures. <span>كفاية تقرا الكود وتعدّل عليه.</span></li>
@@ -870,7 +939,7 @@ function viewHome() {
           <input class="in" name="name" placeholder="اسم المسار، مثلاً: اللغة الإنجليزية" required maxlength="80">
           <input class="in" name="goal" placeholder="الهدف (اختياري)، مثلاً: أوصل B2 في 6 شهور" maxlength="200">
           <button class="btn primary" style="align-self:flex-start">إنشاء المسار</button>
-          ${track('cloud') ? '' : '<button type="button" class="btn ghost" data-a="template" style="align-self:flex-start">أو ابدأ من قالب جاهز: Cloud Security</button>'}
+          ${(tp => tp.length ? `<div class="tpl"><span>أو خطة جاهزة:</span>${tp.map(k => `<button type="button" class="btn ghost" data-a="template" data-id="${k}">${esc(TEMPLATES[k].name)}</button>`).join('')}</div>` : '')(Object.keys(TEMPLATES).filter(k => !track(k)))}
         </form>
       </details>
     </div>
@@ -1028,7 +1097,7 @@ const ACTIONS = {
     if (!confirm('تحذف رابط الكورس ده؟ اللي اتفرجت عليه هيفضل محفوظ لو رجّعت نفس الرابط.')) return;
     delete S.courses[id]; ui[id] = {}; cmark(id); struct(); save(); rerow(id, true);
   },
-  template() { if (track('cloud')) return; S.tracks.push(seedCloud()); struct(); save(); location.hash = '#track/cloud'; },
+  template(id) { if (!TEMPLATES[id] || track(id)) return; S.tracks.push(seedTrack(id)); struct(); save(); location.hash = '#track/' + id; },
   async signup() {
     const f = $('form[data-f="auth"]'); if (!f.reportValidity()) return;
     const r = await authDo(() => rpc('app_signup', { p_username: f.user.value, p_password: f.pass.value }));
