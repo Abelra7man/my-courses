@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كورساتي</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --soft: #fafbfc; --ink: #16202b; --muted: #5d6b7a;
+    --line: #e2e6eb; --accent: #0f6e6e; --accent-soft: #e3f2f1; --on-accent: #ffffff;
+    --beg: #1c7c43; --beg-bg: #e4f4ea; --mid: #8a5800; --mid-bg: #fdf1d8;
+    --adv: #a8322d; --adv-bg: #fbe6e4; --danger: #a8322d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1418; --card: #182027; --soft: #1c252d; --ink: #e8edf2; --muted: #9aa8b5;
+      --line: #2a353f; --accent: #4cc2bd; --accent-soft: #17383a; --on-accent: #06201f;
+      --beg: #7fd79f; --beg-bg: #173524; --mid: #f0c060; --mid-bg: #3a2d10;
+      --adv: #f29a94; --adv-bg: #3d1e1c; --danger: #f29a94;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+    font-size: 16px; line-height: 1.7;
+  }
+  a { color: inherit; }
+  button, input, select { font: inherit; color: inherit; }
+  h1, h2, h3, p { margin: 0; }
+
+  .top { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .top-in { max-width: 1200px; margin: 0 auto; padding: 0 20px; height: 56px; display: flex; align-items: center; gap: 24px; }
+  .brand { font-weight: 800; font-size: 19px; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand i { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; }
+  .brand i::before { content: ""; border-style: solid; border-width: 6px 0 6px 10px; border-color: transparent transparent transparent var(--on-accent); margin-inline-end: -2px; }
+  .top nav { display: flex; gap: 4px; margin-inline-start: auto; }
+  .top nav a { text-decoration: none; padding: 6px 16px; border-radius: 999px; color: var(--muted); font-weight: 600; font-size: 15px; }
+  .top nav a.on { background: var(--accent-soft); color: var(--accent); }
+
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 32px 20px 64px; }
+  .wrap.wide { max-width: 1200px; }
+  .head h1 { font-size: 30px; line-height: 1.3; margin-bottom: 4px; unicode-bidi: plaintext; text-align: right; }
+  .head p { color: var(--muted); }
+  .thead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .muted { color: var(--muted); }
+
+  .bar { height: 8px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
+  .overall { margin: 20px 0 28px; }
+  .overall small { color: var(--muted); }
+
+  .lvl { display: inline-block; padding: 1px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .lvl.beg { color: var(--beg); background: var(--beg-bg); }
+  .lvl.mid { color: var(--mid); background: var(--mid-bg); }
+  .lvl.adv { color: var(--adv); background: var(--adv-bg); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+  .in {
+    height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: var(--soft); font-size: 14px; min-width: 0;
+  }
+  .in:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .btn {
+    height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--card);
+    font-size: 14px; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.ghost { border-color: transparent; background: none; color: var(--muted); padding: 0 8px; }
+  .btn.ghost:hover { color: var(--ink); }
+  .btn.danger { color: var(--danger); }
+  .btn[disabled] { opacity: .6; cursor: default; }
+  form.inl { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  form.inl .grow { flex: 1; min-width: 160px; }
+  .err { flex-basis: 100%; color: var(--danger); font-size: 13.5px; }
+
+  /* home */
+  .tracks { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; margin-top: 24px; }
+  .tcard { padding: 20px; text-decoration: none; display: flex; flex-direction: column; gap: 14px; transition: border-color .15s, transform .15s; }
+  a.tcard:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .tcard .tt { display: flex; align-items: center; gap: 14px; }
+  .tcard h2 { font-size: 19px; line-height: 1.4; unicode-bidi: plaintext; }
+  .tcard .goal { color: var(--muted); font-size: 14.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 3.4em; }
+  .tcard .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--muted); font-size: 13.5px; }
+  .tcard .meta b { color: var(--ink); }
+  .tcard.new { border-style: dashed; background: none; justify-content: center; }
+  .tcard.new summary { cursor: pointer; list-style: none; color: var(--accent); font-weight: 700; text-align: center; padding: 26px 0; }
+  .tcard.new summary::-webkit-details-marker { display: none; }
+  .tcard.new[open] summary { padding: 0 0 12px; text-align: start; }
+  .tcard.new form { display: flex; flex-direction: column; gap: 10px; }
+
+  .ring {
+    --p: 0; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; position: relative;
+    font-size: 10.5px; font-weight: 700; background: conic-gradient(var(--accent) calc(var(--p) * 1%), var(--line) 0);
+  }
+  .ring::before { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: var(--card); }
+  .ring span { position: relative; }
+  .ring.full { background: var(--accent); color: var(--on-accent); font-size: 15px; }
+  .ring.full::before { display: none; }
+  .ring.big { width: 58px; height: 58px; font-size: 15px; }
+  .ring.big::before { inset: 6px; }
+  .ring.big.full { font-size: 24px; }
+
+  /* track */
+  .phase { margin-bottom: 22px; overflow: hidden; }
+  .phase-head { display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .num { flex: none; width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; display: grid; place-items: center; }
+  .phase-head h2 { font-size: 19px; flex: 1; unicode-bidi: plaintext; text-align: right; }
+  .phase-head form { flex: 1; }
+  .dur { color: var(--muted); font-size: 14px; white-space: nowrap; }
+  .project { padding: 13px 20px; background: var(--soft); border-top: 1px solid var(--line); font-size: 15px; }
+  .project b { color: var(--accent); }
+  .none { padding: 18px 20px; color: var(--muted); font-size: 14.5px; }
+
+  .row { display: grid; grid-template-columns: 38px minmax(0, 1fr) minmax(300px, 380px); gap: 14px; align-items: center; padding: 14px 20px; }
+  .row + .row, .phase-head + .row { border-top: 1px solid var(--line); }
+  .phase-head + .row { border-top: 0; }
+  .row.edit { display: block; }
+  .row .t { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .en { unicode-bidi: plaintext; font-weight: 600; }
+  .row .ar { color: var(--muted); font-size: 14.5px; }
+  .row.done .en { color: var(--muted); }
+  .qs { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  a.q {
+    display: inline-block; unicode-bidi: plaintext; text-decoration: none; font-size: 12.5px; font-weight: 600;
+    background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 1px 8px; margin: 2px 0;
+  }
+  a.q:hover { text-decoration: underline; }
+  .man { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; margin: 0 7px; }
+  .act { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .act .prog { flex: 1; min-width: 120px; }
+  .act .prog small { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; }
+  .act form { flex: 1; }
+
+  details.adder { border-top: 1px solid var(--line); padding: 10px 20px; }
+  .phase > details.adder:first-child { border-top: 0; }
+  details.adder summary { cursor: pointer; list-style: none; color: var(--accent); font-weight: 600; font-size: 14.5px; }
+  details.adder summary::-webkit-details-marker { display: none; }
+  details.adder form { margin: 10px 0 4px; }
+  details.adder.sec { border: 1px dashed var(--line); border-radius: 14px; padding: 12px 20px; margin-bottom: 22px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .box { padding: 18px 22px; }
+  .box h3 { font-size: 18px; margin-bottom: 10px; }
+  .box ul, .box ol { margin: 0; padding-inline-start: 20px; }
+  .box li { margin-bottom: 8px; }
+  .box li span { color: var(--muted); }
+  .box.skip { border-inline-start: 4px solid var(--adv); }
+  .box.keep { border-inline-start: 4px solid var(--beg); }
+  .box.cert { border-inline-start: 4px solid var(--accent); grid-column: 1 / -1; }
+  .foot { margin-top: 24px; color: var(--muted); font-size: 13px; }
+
+  /* course */
+  .back { display: inline-block; color: var(--muted); text-decoration: none; font-size: 14px; margin-bottom: 10px; }
+  .back:hover { color: var(--ink); }
+  .chead { margin-bottom: 18px; }
+  .chead h1 { font-size: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .chead .stats { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0; color: var(--muted); font-size: 14.5px; }
+  .chead .stats b { color: var(--ink); }
+  .cv { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+  .pl { aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; }
+  .pl iframe, .pl > div { width: 100%; height: 100%; display: block; }
+  .now { margin-top: 14px; padding: 16px 18px; }
+  .now h2 { font-size: 17px; line-height: 1.5; margin-bottom: 10px; unicode-bidi: plaintext; }
+  .goalbar { position: relative; overflow: visible; }
+  .goalbar::after { content: ""; position: absolute; inset-inline-start: 80%; top: -4px; bottom: -4px; width: 2px; background: var(--ink); border-radius: 2px; }
+  .now .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .list { max-height: calc(100vh - 110px); overflow: auto; position: sticky; top: 76px; }
+  .list-h { padding: 12px 16px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; position: sticky; top: 0; background: var(--card); z-index: 1; }
+  .vi {
+    display: grid; grid-template-columns: 22px 92px minmax(0, 1fr) 20px; gap: 10px; align-items: center;
+    width: 100%; padding: 9px 12px; border: 0; background: none; text-align: start; cursor: pointer;
+    border-bottom: 1px solid var(--line);
+  }
+  .vi:hover { background: var(--soft); }
+  .vi.cur { background: var(--accent-soft); }
+  .vi .n { color: var(--muted); font-size: 12.5px; text-align: center; }
+  .vi img { width: 92px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; background: var(--line); display: block; }
+  .vi b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13.5px; line-height: 1.45; font-weight: 600; unicode-bidi: plaintext; }
+  .vi small { color: var(--muted); font-size: 12px; }
+  .vi .mini { display: block; height: 3px; background: var(--line); border-radius: 3px; margin-top: 4px; overflow: hidden; }
+  .vi .mini i { display: block; height: 100%; background: var(--accent); }
+  .vi .ck { color: var(--accent); font-weight: 700; }
+  .vi.bad { opacity: .5; cursor: default; }
+  .note { padding: 10px 16px; font-size: 13px; color: var(--muted); }
+
+  /* dashboard */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chip { text-decoration: none; padding: 4px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-size: 14px; font-weight: 600; color: var(--muted); unicode-bidi: plaintext; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 22px 0; }
+  .kpi { padding: 16px 18px; }
+  .kpi small { color: var(--muted); font-size: 13.5px; display: block; }
+  .kpi b { font-size: 28px; line-height: 1.3; display: block; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .dgrid { display: grid; grid-template-columns: 3fr 2fr; gap: 22px; margin-bottom: 22px; }
+  .panel { padding: 18px 20px; }
+  .panel h3 { font-size: 17px; margin-bottom: 2px; }
+  .panel > p { color: var(--muted); font-size: 13.5px; margin-bottom: 12px; }
+  .chart { direction: ltr; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+  .chart .gl { stroke: var(--line); stroke-width: 1; }
+  .chart .b { fill: var(--accent); }
+  .chart .hit { fill: transparent; }
+  .chart g:hover .b { opacity: .75; }
+  details.tbl { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  details.tbl table { margin-top: 6px; }
+  .ph { display: grid; grid-template-columns: minmax(0, 1fr) 54px; gap: 4px 12px; align-items: center; margin-bottom: 12px; font-size: 14.5px; }
+  .ph a { text-decoration: none; }
+  .ph a:hover { text-decoration: underline; }
+  .ph small { color: var(--muted); }
+  .ph .v { grid-row: span 2; text-align: end; font-weight: 700; }
+  .resume { display: flex; align-items: center; gap: 16px; padding: 14px 18px; margin: 22px 0; }
+  .resume img { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; }
+  .resume div { flex: 1; min-width: 0; }
+  .resume b { display: block; unicode-bidi: plaintext; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .resume small { color: var(--muted); }
+  table.ct { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+  table.ct th { text-align: start; font-size: 12.5px; color: var(--muted); font-weight: 600; padding: 8px 10px; }
+  table.ct td { padding: 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+  table.ct td.p { min-width: 150px; }
+  table.ct td.p small { color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 22px; color: var(--muted); font-size: 13.5px; }
+  .empty { padding: 26px; text-align: center; color: var(--muted); }
+  .tip {
+    position: fixed; z-index: 20; pointer-events: none; background: var(--ink); color: var(--bg);
+    font-size: 12.5px; padding: 4px 10px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -130%);
+  }
+  #scanbox { position: fixed; left: -9999px; top: 0; width: 200px; height: 113px; overflow: hidden; }
+
+  @media (max-width: 900px) {
+    .row { grid-template-columns: 38px minmax(0, 1fr); }
+    .row .act { grid-column: 1 / -1; }
+    .cv, .dgrid, .grid2 { grid-template-columns: 1fr; }
+    .list { position: static; max-height: 70vh; }
+    .kpis { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="brand" href="#"><i></i>كورساتي</a>
+  <nav>
+    <a href="#" data-nav="home">مساراتي</a>
+    <a href="#dashboard" data-nav="dash">الداشبورد</a>
+  </nav>
+</div></header>
+<main id="app" class="wrap"></main>
+<div id="scanbox" aria-hidden="true"></div>
+<div id="tip" class="tip" hidden></div>
+
+<script>
+/* ---------- built-in track ---------- */
+const LV = { beg: 'مبتدئ', mid: 'متوسط', adv: 'متقدم' };
+const CLOUD_PHASES = [
+  { title: 'الأساسيات', dur: '3–4 شهور', note: ['المشروع', 'سيرفر Linux عليه موقع، متأمّن بـ firewall وSSH keys.'],
+    rows: [
+      ['Networking (CCNA-level)', 'أساسيات الشبكات', 'beg', ['CCNA 200-301 بالعربي كورس كامل']],
+      ['Linux Administration', 'إدارة أنظمة لينكس', 'beg', ['Linux administration بالعربي للمبتدئين']],
+      ['Python Basics', 'أساسيات بايثون', 'beg', ['Python بالعربي للمبتدئين']],
+      ['Git & GitHub', 'إدارة النسخ', 'beg', ['Git GitHub بالعربي']],
+    ]},
+  { title: 'الـ Cloud', dur: '4–5 شهور', note: ['المشروع', 'تطبيق على AWS بشبكة VPC متقسمة public وprivate وصلاحيات مضبوطة. وادخل امتحان الشهادة.'],
+    rows: [
+      ['AWS Solutions Architect Associate', 'مهندس حلول AWS', 'mid', ['AWS Solutions Architect Associate بالعربي']],
+      ['AWS Networking (VPC)', 'شبكات السحابة', 'mid', ['AWS VPC deep dive']],
+      ['AWS IAM', 'إدارة الهويات والصلاحيات', 'mid', ['AWS IAM policies explained']],
+    ]},
+  { title: 'البناء والأتمتة', dur: '4–5 شهور', note: ['المشروع', 'نفس تطبيق المرحلة 2، بس كله مكتوب Terraform وبيتنشر بـ pipeline.'],
+    rows: [
+      ['Docker', 'الحاويات', 'beg', ['Docker بالعربي كورس كامل']],
+      ['Kubernetes', 'إدارة الحاويات', 'mid', ['Kubernetes بالعربي للمبتدئين']],
+      ['Terraform', 'البنية التحتية ككود', 'mid', ['Terraform AWS بالعربي']],
+      ['CI/CD (GitHub Actions)', 'النشر الآلي', 'mid', ['GitHub Actions CI/CD بالعربي']],
+    ]},
+  { title: 'الـ Security', dur: '5–6 شهور', note: ['المشروع', 'خد مشروع المرحلة 3، اخترقه بنفسك، وثّق الثغرات، وصلّحها، وضيف فحص أمني أوتوماتيك في الـ pipeline.'],
+    rows: [
+      ['Security+', 'أساسيات أمن المعلومات', 'beg', ['Security+ SY0-701 بالعربي']],
+      ['Web Security', 'أمن تطبيقات الويب', 'mid', ['PortSwigger Web Security Academy']],
+      ['Cloud Detection', 'الرصد والمراقبة', 'mid', ['AWS CloudTrail GuardDuty Security Hub']],
+      ['DevSecOps', 'الأمن داخل الـ pipeline', 'mid', ['DevSecOps Trivy Checkov tutorial']],
+      ['AWS Security Specialty', 'أمن AWS المتخصص', 'adv', ['AWS Certified Security Specialty course']],
+      ['Cloud Attack Labs', 'معامل اختراق السحابة', 'adv', ['flaws.cloud walkthrough', 'CloudGoat walkthrough']],
+      ['Kubernetes Security', 'أمن الحاويات', 'adv', ['Kubernetes security CKS']],
+    ]},
+  { title: 'اللي بيميّزك', dur: 'مستمر', note: ['ملحوظة', 'Azure مهم للخليج لأن الحكومات والشركات الكبيرة هناك بتستخدمه كتير، بس اتعلمه بعد ما تثبّت AWS.'],
+    rows: [
+      ['Compliance Frameworks', 'معايير الامتثال', 'mid', ['ISO 27001 بالعربي', 'NIST CSF شرح']],
+      ['Saudi NCA Controls', 'ضوابط الأمن السيبراني السعودية', 'mid', ['NCA ECC ضوابط الأمن السيبراني شرح']],
+      ['AI / LLM Security', 'أمن أنظمة الذكاء الاصطناعي', 'adv', ['OWASP Top 10 for LLM Applications']],
+      ['Azure Security', 'أمن Azure', 'adv', ['AZ-500 بالعربي']],
+    ]},
+];
+function seedCloud() {
+  const t = { id: 'cloud', name: 'Cloud Security', extra: 'cloud', sections: [], courses: [],
+    goal: 'من الصفر لمستوى junior في تأمين الـ cloud، للشغل في الخليج وأوروبا. حوالي سنتين بمعدل 8–10 ساعات في الأسبوع.' };
+  CLOUD_PHASES.forEach((p, i) => {
+    t.sections.push({ id: 's' + i, title: p.title, dur: p.dur, note: p.note });
+    p.rows.forEach((r, j) => t.courses.push({ id: i + '-' + j, sec: 's' + i, name: r[0], sub: r[1], lvl: r[2], qs: r[3] }));
+  });
+  return t;
+}
+const CLOUD_EXTRA = `<div class="grid2">
+  <section class="card box skip"><h3>ملوش لازمة بسبب الـ AI</h3><ul>
+    <li>كورسات برمجة طويلة أو data structures. <span>كفاية تقرا الكود وتعدّل عليه.</span></li>
+    <li>Bash scripting متقدم. <span>الأساسيات بس.</span></li>
+    <li>حفظ أوامر CLI أو syntax الـ Terraform. <span>افهم المفهوم وراجع اللي الـ AI بيكتبه.</span></li>
+    <li>كورسات SOC Analyst L1 وفرز الـ alerts. <span>أول جزء بيتستبدل.</span></li>
+    <li>كورسات web development كاملة. <span>كفاية تفهم HTTP.</span></li>
+    <li>كورسات "أدوات Kali". <span>استعراض أدوات من غير فهم.</span></li>
+    <li>CEH. <span>غالية ونظرية، والـ Security+ بتغطي الأساس.</span></li>
+    <li>CompTIA A+ و Cloud Practitioner. <span>ادخل على المستوى اللي بعدهم.</span></li>
+  </ul></section>
+  <section class="card box keep"><h3>الـ AI مبيغنيش عنه</h3><ul>
+    <li><b>الشبكات والـ IAM بعمق.</b> <span>معظم اختراقات الـ cloud سببها صلاحيات أو شبكة مضبوطة غلط.</span></li>
+    <li><b>الشغل العملي.</b> <span>كل مرحلة تخلص بمشروع على GitHub، مش بشهادة حضور.</span></li>
+    <li><b>استخدام الـ AI نفسه.</b> <span>خليه يكتب، وإنت تراجع وتفهم وتختبر.</span></li>
+  </ul></section>
+  <section class="card box cert"><h3>الشهادات اللي تستاهل فلوسها (بالترتيب)</h3><ol>
+    <li><span class="en">AWS Solutions Architect Associate</span> <span>بعد المرحلة 2</span></li>
+    <li><span class="en">CompTIA Security+</span> <span>في أول المرحلة 4</span></li>
+    <li><span class="en">AWS Certified Security Specialty</span> <span>في آخر المرحلة 4</span></li>
+  </ol></section>
+</div>`;
+const DONE_AT = 0.8;
+
+/* ---------- store ---------- */
+const KEY = 'csr-v2';
+let S = {};
+try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+function normalize() {
+  S.courses = S.courses || {}; S.vids = S.vids || {}; S.days = S.days || {}; S.manual = S.manual || {};
+  if (!('last' in S)) S.last = null;
+  if (!Array.isArray(S.tracks)) { S.tracks = [seedCloud()]; S.tdays = { cloud: Object.assign({}, S.days) }; }
+  S.tdays = S.tdays || {};
+}
+normalize();
+let dirty = false;
+function save() { dirty = false; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function touch() { dirty = true; }
+setInterval(() => { if (dirty) save(); }, 4000);
+addEventListener('pagehide', save);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+const track = id => S.tracks.find(t => t.id === id);
+function find(cid) { for (const t of S.tracks) { const c = t.courses.find(c => c.id === cid); if (c) return { t, c }; } return null; }
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ---------- utils ---------- */
+const $ = (s, r = document) => r.querySelector(s);
+const app = $('#app');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+function clock(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' + pad(m) : m) + ':' + pad(s % 60); }
+function hm(s) { const m = Math.round(s / 60); if (m < 60) return m + ' د'; const h = Math.floor(m / 60); return h + ' س' + (m % 60 ? ' ' + (m % 60) + ' د' : ''); }
+function ago(ts) {
+  if (!ts) return '—';
+  const a = new Date(ts), k = dayKey(a), y = new Date(); y.setDate(y.getDate() - 1);
+  if (k === dayKey()) return 'النهارده';
+  if (k === dayKey(y)) return 'امبارح';
+  return a.getDate() + '/' + (a.getMonth() + 1);
+}
+const thumb = id => 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+const sum = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+const lvlBadge = l => LV[l] ? `<span class="lvl ${l}">${LV[l]}</span>` : '';
+const lvlSelect = v => `<select class="in" name="lvl" aria-label="المستوى"><option value="">بدون مستوى</option>${Object.keys(LV).map(k => `<option value="${k}" ${v === k ? 'selected' : ''}>${LV[k]}</option>`).join('')}</select>`;
+const ring = (f, big) => f >= 1 ? `<div class="ring full ${big ? 'big' : ''}" title="مكتمل"><span>✓</span></div>`
+  : `<div class="ring ${big ? 'big' : ''}" style="--p:${Math.round(f * 100)}"><span>${Math.round(f * 100)}${big ? '%' : ''}</span></div>`;
+const qlink = q => `<a class="q" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent(q)}">${esc(q)}</a>`;
+
+function parseUrl(str) {
+  str = (str || '').trim();
+  if (/^(PL|UU|FL|OL)[\w-]{10,}$/.test(str)) return { kind: 'playlist', id: str };
+  if (/^[\w-]{11}$/.test(str)) return { kind: 'video', id: str };
+  let u; try { u = new URL(/^https?:/i.test(str) ? str : 'https://' + str); } catch (e) { return null; }
+  if (!/(^|\.)(youtube\.com|youtu\.be|youtube-nocookie\.com)$/i.test(u.hostname)) return null;
+  const list = u.searchParams.get('list');
+  if (list && /^[\w-]{10,}$/.test(list)) return { kind: 'playlist', id: list };
+  let v = u.searchParams.get('v');
+  if (!v && /youtu\.be$/i.test(u.hostname)) v = u.pathname.slice(1);
+  if (!v) { const m = u.pathname.match(/^\/(?:embed|shorts|live)\/([\w-]{11})/); if (m) v = m[1]; }
+  return v && /^[\w-]{11}$/.test(v) ? { kind: 'video', id: v } : null;
+}
+
+/* ---------- progress ---------- */
+const V = id => S.vids[id] || (S.vids[id] = { iv: [] });
+const Vr = id => S.vids[id];
+const watched = v => v && v.iv ? v.iv.reduce((a, x) => a + x[1] - x[0], 0) : 0;
+function addIv(v, a, b) {
+  if (!(b > a)) return;
+  const iv = (v.iv || []).concat([[a, b]]).sort((x, y) => x[0] - y[0]);
+  const out = [iv[0].slice()];
+  for (let i = 1; i < iv.length; i++) {
+    const l = out[out.length - 1];
+    if (iv[i][0] <= l[1] + 0.5) l[1] = Math.max(l[1], iv[i][1]); else out.push(iv[i].slice());
+  }
+  v.iv = out.map(x => [+x[0].toFixed(1), +x[1].toFixed(1)]);
+}
+const vfrac = (id, dur) => dur ? Math.min(1, watched(Vr(id)) / dur) : 0;
+const isDone = id => { const v = Vr(id); return !!(v && (v.done || v.manual)); };
+function checkDone(id, dur) {
+  const v = Vr(id);
+  if (v && !v.done && dur > 0 && watched(v) / dur >= DONE_AT) { v.done = true; v.doneAt = Date.now(); return true; }
+  return false;
+}
+function cstat(cid) {
+  const c = S.courses[cid];
+  if (!c || !c.videos) { const d = !!S.manual[cid]; return { has: false, frac: d ? 1 : 0, done: d, n: 0, nd: 0, w: 0, t: 0, known: 0 }; }
+  const vs = c.videos.filter(v => !v.bad);
+  let nd = 0, w = 0, t = 0, known = 0;
+  for (const v of vs) {
+    if (isDone(v.id)) nd++;
+    if (v.dur) { t += v.dur; known++; w += Math.min(v.dur, watched(Vr(v.id))); }
+  }
+  const n = vs.length;
+  return { has: true, n, nd, w, t, known, frac: n ? nd / n : 0, done: n > 0 && nd === n };
+}
+function agg(cs) {
+  const r = { n: cs.length, nDone: 0, frac: 0, vN: 0, vD: 0, w: 0, t: 0, linked: 0 };
+  for (const c of cs) {
+    const s = cstat(c.id);
+    r.frac += s.frac; if (s.done) r.nDone++;
+    if (s.has) { r.linked++; r.vN += s.n; r.vD += s.nd; r.w += s.w; r.t += s.t; }
+  }
+  r.frac = cs.length ? r.frac / cs.length : 0;
+  return r;
+}
+
+/* ---------- YouTube ---------- */
+let ytP;
+function yt() {
+  return ytP || (ytP = new Promise(res => {
+    window.onYouTubeIframeAPIReady = () => res(window.YT);
+    const s = document.createElement('script');
+    s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytP = null; res(null); };
+    document.head.appendChild(s);
+  }));
+}
+async function tempPlayer(opts) {
+  const YT = await yt();
+  if (!YT) throw new Error('offline');
+  return new Promise((res, rej) => {
+    const d = document.createElement('div');
+    $('#scanbox').appendChild(d);
+    const p = new YT.Player(d, Object.assign({ width: 200, height: 113 }, opts, {
+      events: { onReady: () => res(p), onError: e => { p._err = e.data; } }
+    }));
+    setTimeout(() => rej(new Error('timeout')), 15000);
+  });
+}
+async function fetchPlaylist(listId) {
+  const p = await tempPlayer({ playerVars: { listType: 'playlist', list: listId } });
+  try {
+    for (let i = 0; i < 40; i++) {
+      const pl = p.getPlaylist && p.getPlaylist();
+      if (pl && pl.length) return pl.slice();
+      await sleep(200);
+    }
+    throw new Error('empty');
+  } finally { try { p.destroy(); } catch (e) {} }
+}
+async function fetchTitles(cid) {
+  const c = S.courses[cid]; if (!c) return;
+  const todo = c.videos.filter(v => !v.title && !v.bad);
+  let i = 0;
+  const work = async () => {
+    while (i < todo.length) {
+      const v = todo[i++];
+      try {
+        const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.id));
+        if (r.ok) { v.title = (await r.json()).title; touch(); refresh(cid); }
+      } catch (e) {}
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, work));
+}
+const scanning = {};
+let scanChain = Promise.resolve();
+function scan(cid) {
+  const c = S.courses[cid];
+  if (scanning[cid] || !c || !c.videos.some(v => !v.dur && !v.bad)) return;
+  scanning[cid] = true;
+  scanChain = scanChain.then(() => doScan(cid)).catch(() => {}).then(() => { delete scanning[cid]; save(); refresh(cid); });
+}
+async function doScan(cid) {
+  const c = S.courses[cid]; if (!c) return;
+  const todo = c.videos.filter(v => !v.dur && !v.bad);
+  if (!todo.length) return;
+  const p = await tempPlayer({ videoId: todo[0].id });
+  try {
+    for (const v of todo) {
+      if (S.courses[cid] !== c) break;
+      p._err = null;
+      p.cueVideoById(v.id);
+      for (let i = 0; i < 60; i++) {
+        await sleep(100);
+        if (p._err) { v.bad = true; v.err = p._err; break; }
+        const d = p.getDuration(), vd = p.getVideoData();
+        if (d > 0 && vd && vd.video_id === v.id) { v.dur = Math.round(d); if (!v.title && vd.title) v.title = vd.title; break; }
+      }
+      touch(); refresh(cid);
+    }
+  } finally { try { p.destroy(); } catch (e) {} }
+}
+
+/* ---------- router ---------- */
+let view = '', viewTid = null, dashScope = 'all', editing = false;
+const rT = {};
+const typing = () => app.contains(document.activeElement) && /^(INPUT|SELECT)$/.test(document.activeElement.tagName);
+function refresh(cid) {
+  if (rT[cid]) return;
+  rT[cid] = setTimeout(() => {
+    delete rT[cid];
+    if (view === 'track') rerow(cid);
+    else if (view === 'course' && cur && cur.cid === cid) { patchList(); renderHead(); }
+    else if (view === 'dash' && !typing()) viewDash(dashScope);
+    else if (view === 'home' && !typing()) viewHome();
+  }, 800);
+}
+function route() {
+  const [a, b] = location.hash.replace(/^#\/?/, '').split('/');
+  leaveCourse();
+  $('#tip').hidden = true; editing = false;
+  if (a === 'course' && find(b) && S.courses[b]) viewCourse(b);
+  else if (a === 'track' && track(b)) viewTrack(b);
+  else if (a === 'dashboard') viewDash(b && track(b) ? b : 'all');
+  else viewHome();
+  document.querySelectorAll('[data-nav]').forEach(x => x.classList.toggle('on', x.dataset.nav === (view === 'dash' ? 'dash' : 'home')));
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+function resumeHTML(scope) {
+  const f = S.last && find(S.last.cid), co = f && S.courses[S.last.cid], v = co && co.videos.find(x => x.id === S.last.vid);
+  if (!v || (scope && scope !== 'all' && f.t.id !== scope)) return '';
+  return `<div class="card resume"><img src="${thumb(v.id)}" alt="">
+    <div><small>كمّل من حيث وقفت · <bdi>${esc(f.t.name)}</bdi> · <bdi>${esc(f.c.name)}</bdi></small><b>${esc(v.title || 'فيديو')}</b>
+    <small>${v.dur ? 'شوفت ' + Math.round(vfrac(v.id, v.dur) * 100) + '% من ' + clock(v.dur) : ''}</small></div>
+    <a class="btn primary" href="#course/${S.last.cid}">كمّل</a></div>`;
+}
+
+/* ---------- home ---------- */
+function viewHome() {
+  view = 'home'; viewTid = null; app.className = 'wrap';
+  const cards = S.tracks.map(t => {
+    const a = agg(t.courses), spent = sum(S.tdays[t.id]);
+    return `<a class="card tcard" href="#track/${t.id}">
+      <div class="tt">${ring(a.frac, true)}<h2>${esc(t.name)}</h2></div>
+      <p class="goal">${esc(t.goal || 'من غير هدف مكتوب')}</p>
+      <div class="meta"><span><b>${a.nDone}</b> من ${a.n} كورس</span>${a.vN ? `<span><b>${a.vD}</b> من ${a.vN} فيديو</span>` : ''}${spent >= 60 ? `<span><b>${hm(spent)}</b> مذاكرة</span>` : ''}</div>
+      <div class="bar"><i style="width:${a.frac * 100}%"></i></div>
+    </a>`;
+  }).join('');
+  app.innerHTML = `
+    <div class="head"><h1>مساراتي</h1>
+      <p>كل مسار هدف بتشتغل عليه. ضيف كورساته من YouTube، اتفرج عليها من هنا، والتقدم بيتحسب لوحده.</p></div>
+    ${resumeHTML()}
+    <div class="tracks">${cards}
+      <details class="card tcard new" ${S.tracks.length ? '' : 'open'}>
+        <summary>＋ مسار جديد</summary>
+        <form data-f="addTrack">
+          <input class="in" name="name" placeholder="اسم المسار، مثلاً: اللغة الإنجليزية" required maxlength="80">
+          <input class="in" name="goal" placeholder="الهدف (اختياري)، مثلاً: أوصل B2 في 6 شهور" maxlength="200">
+          <button class="btn primary" style="align-self:flex-start">إنشاء المسار</button>
+        </form>
+      </details>
+    </div>
+    <p class="foot">التقدم محفوظ في المتصفح ده بس. خد نسخة احتياطية من صفحة الداشبورد كل فترة.</p>`;
+}
+
+/* ---------- track ---------- */
+const ui = {};
+function rowHTML(c, t) {
+  if (editing) return `<div class="row edit" data-row="${c.id}"><form class="inl" data-f="editCourse" data-id="${c.id}">
+      <input class="in grow" name="name" value="${esc(c.name)}" placeholder="اسم الكورس" required maxlength="120">
+      <input class="in grow" name="sub" value="${esc(c.sub)}" placeholder="وصف قصير (اختياري)" maxlength="120">
+      ${lvlSelect(c.lvl)}
+      <button class="btn">حفظ</button>
+      <button type="button" class="btn ghost danger" data-a="delCourse" data-id="${c.id}">حذف</button></form></div>`;
+  const st = cstat(c.id), co = S.courses[c.id], u = ui[c.id] || {};
+  const status = st.has ? ring(st.frac)
+    : `<input type="checkbox" class="man" data-man="${c.id}" ${st.done ? 'checked' : ''} aria-label="خلصت ${esc(c.name)}" title="علّم إنك خلصته من غير رابط">`;
+  let act;
+  if (st.has && !u.edit) {
+    act = `<div class="prog"><div class="bar"><i style="width:${st.frac * 100}%"></i></div>
+        <small>${st.nd} / ${st.n} فيديو${st.t ? ' · ' + hm(st.t) : ''}${scanning[c.id] ? ' · جاري حساب المدد' : ''}</small></div>
+      <a class="btn primary" href="#course/${c.id}">عرض الكورس</a>
+      <button class="btn ghost" data-a="linkEdit" data-id="${c.id}">تغيير</button>`;
+  } else {
+    act = `<form class="inl" data-f="link" data-id="${c.id}">
+        <input class="in grow" name="url" dir="ltr" placeholder="رابط البلاي ليست من YouTube" value="${esc(u.val != null ? u.val : (co ? co.url : ''))}" ${u.busy ? 'disabled' : ''} required>
+        <button class="btn" ${u.busy ? 'disabled' : ''}>${u.busy ? 'جاري القراءة…' : 'حفظ'}</button>
+        ${co && !u.busy ? `<button type="button" class="btn ghost" data-a="linkCancel" data-id="${c.id}">إلغاء</button><button type="button" class="btn ghost danger" data-a="linkDel" data-id="${c.id}">حذف</button>` : ''}
+        ${u.err ? `<p class="err">${u.err}</p>` : ''}
+      </form>`;
+  }
+  const qs = c.qs && c.qs.length ? c.qs : [c.name];
+  return `<div class="row ${st.done ? 'done' : ''}" data-row="${c.id}">
+    <div>${status}</div>
+    <div>
+      <div class="t"><span class="en">${esc(c.name)}</span>${lvlBadge(c.lvl)}</div>
+      ${c.sub ? `<div class="ar">${esc(c.sub)}</div>` : ''}
+      <div class="qs">ابحث: ${qs.map(qlink).join(' ')}</div>
+    </div>
+    <div class="act">${act}</div>
+  </div>`;
+}
+function overallHTML(t) {
+  const a = agg(t.courses);
+  return `<div class="bar"><i style="width:${a.frac * 100}%"></i></div><small>${Math.round(a.frac * 100)}% من المسار · ${a.nDone} من ${a.n} كورس مكتمل</small>`;
+}
+function rerow(cid, force) {
+  const el = $(`[data-row="${cid}"]`), f = find(cid);
+  if (!el || !f || (!force && (editing || el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT'))) return;
+  el.outerHTML = rowHTML(f.c, f.t);
+  const o = $('#overall'); if (o) o.innerHTML = overallHTML(f.t);
+}
+function viewTrack(tid) {
+  view = 'track'; viewTid = tid; app.className = 'wrap';
+  const t = track(tid), multi = t.sections.length > 1;
+  const head = editing
+    ? `<form class="inl" data-f="editTrack" data-id="${t.id}" style="margin-bottom:8px">
+        <input class="in grow" name="name" value="${esc(t.name)}" placeholder="اسم المسار" required maxlength="80">
+        <input class="in grow" name="goal" value="${esc(t.goal)}" placeholder="الهدف (اختياري)" maxlength="200" style="flex:2">
+        <button class="btn">حفظ</button></form>
+       <div class="inl" style="display:flex;gap:8px"><button class="btn primary" data-a="edit">تم</button>
+        <button class="btn ghost danger" data-a="delTrack" data-id="${t.id}">حذف المسار كله</button></div>`
+    : `<div class="head thead"><div><h1>${esc(t.name)}</h1>${t.goal ? `<p>${esc(t.goal)}</p>` : ''}</div>
+        <button class="btn" data-a="edit">تعديل المسار</button></div>`;
+  const secs = t.sections.map((s, i) => {
+    const cs = t.courses.filter(c => c.sec === s.id);
+    let sh = '';
+    if (editing) sh = `<div class="phase-head"><div class="num">${i + 1}</div><form class="inl" data-f="editSec" data-id="${s.id}">
+        <input class="in grow" name="title" value="${esc(s.title)}" placeholder="اسم المرحلة" maxlength="80">
+        <input class="in" name="dur" value="${esc(s.dur)}" placeholder="المدة (اختياري)" maxlength="30" style="width:150px">
+        <button class="btn">حفظ</button>
+        ${multi ? `<button type="button" class="btn ghost danger" data-a="delSec" data-id="${s.id}">حذف المرحلة</button>` : ''}</form></div>`;
+    else if (s.title || multi) sh = `<div class="phase-head"><div class="num">${i + 1}</div><h2>${esc(s.title || 'مرحلة ' + (i + 1))}</h2><div class="dur">${esc(s.dur)}</div></div>`;
+    const adder = editing ? '' : `<details class="adder" ${cs.length ? '' : 'open'}><summary>＋ إضافة كورس</summary>
+        <form class="inl" data-f="addCourse" data-id="${s.id}">
+          <input class="in grow" name="name" placeholder="اسم الكورس" required maxlength="120">
+          <input class="in grow" name="url" dir="ltr" placeholder="رابط البلاي ليست (اختياري)">
+          ${lvlSelect('')}
+          <button class="btn primary">إضافة</button></form></details>`;
+    return `<section class="card phase">${sh}${cs.map(c => rowHTML(c, t)).join('')}
+      ${!cs.length && editing ? '<p class="none">مفيش كورسات في المرحلة دي.</p>' : ''}${adder}
+      ${s.note ? `<p class="project"><b>${esc(s.note[0])}:</b> ${esc(s.note[1])}</p>` : ''}</section>`;
+  }).join('');
+  app.innerHTML = `<a class="back" href="#">→ كل المسارات</a>
+    ${head}
+    <div class="overall" id="overall">${overallHTML(t)}</div>
+    ${secs}
+    ${editing ? '' : `<details class="adder sec"><summary>＋ إضافة مرحلة</summary>
+      <form class="inl" data-f="addSec" data-id="${t.id}">
+        <input class="in grow" name="title" placeholder="اسم المرحلة، مثلاً: Listening" required maxlength="80">
+        <button class="btn primary">إضافة</button></form></details>`}
+    ${t.extra === 'cloud' ? CLOUD_EXTRA : ''}
+    <p class="foot">الفيديو بيتحسب مكتمل لما تشوف 80% منه، والكورس لما كل فيديوهاته تخلص.</p>`;
+}
+async function setLink(cid, url) {
+  const p = parseUrl(url);
+  if (!p) { ui[cid] = { edit: true, val: url, err: 'ده مش رابط YouTube صحيح.' }; return rerow(cid, true); }
+  ui[cid] = { edit: true, busy: true, val: url }; rerow(cid, true);
+  try {
+    const ids = p.kind === 'playlist' ? await fetchPlaylist(p.id) : [p.id];
+    if (!find(cid)) return;
+    const old = S.courses[cid], keep = old ? Object.fromEntries(old.videos.map(v => [v.id, v])) : {};
+    S.courses[cid] = { url: url.trim(), kind: p.kind, list: p.id, videos: ids.map(id => keep[id] || { id }), addedAt: Date.now() };
+    delete S.manual[cid];
+    save(); ui[cid] = {}; rerow(cid, true);
+    fetchTitles(cid); scan(cid);
+  } catch (e) {
+    const msg = e.message === 'offline' ? 'مفيش اتصال بـ YouTube. اتأكد من الإنترنت.'
+      : 'مقدرتش أقرا البلاي ليست. اتأكد إن الرابط صح وإنها Public أو Unlisted.';
+    ui[cid] = { edit: true, val: url, err: msg }; rerow(cid, true);
+  }
+}
+function dropCourse(cid) {
+  delete S.courses[cid]; delete S.manual[cid]; delete ui[cid];
+  if (S.last && S.last.cid === cid) S.last = null;
+}
+const FORMS = {
+  link: (cid, d) => setLink(cid, d.url),
+  addTrack(_, d) {
+    const t = { id: uid('t'), name: d.name.trim(), goal: (d.goal || '').trim(), sections: [{ id: uid('s'), title: '' }], courses: [] };
+    S.tracks.push(t); save(); location.hash = '#track/' + t.id;
+  },
+  editTrack(tid, d) { const t = track(tid); t.name = d.name.trim(); t.goal = (d.goal || '').trim(); save(); viewTrack(tid); },
+  addSec(tid, d) { track(tid).sections.push({ id: uid('s'), title: d.title.trim() }); save(); viewTrack(tid); },
+  editSec(sid, d) { const s = track(viewTid).sections.find(x => x.id === sid); s.title = d.title.trim(); s.dur = (d.dur || '').trim(); save(); viewTrack(viewTid); },
+  addCourse(sid, d) {
+    const c = { id: uid('c'), sec: sid, name: d.name.trim(), sub: '', lvl: d.lvl || '' };
+    track(viewTid).courses.push(c); save(); viewTrack(viewTid);
+    if ((d.url || '').trim()) setLink(c.id, d.url);
+  },
+  editCourse(cid, d) { const c = find(cid).c; c.name = d.name.trim(); c.sub = (d.sub || '').trim(); c.lvl = d.lvl || ''; save(); viewTrack(viewTid); },
+};
+app.addEventListener('submit', e => {
+  const f = e.target.closest('form[data-f]'); if (!f) return;
+  e.preventDefault();
+  FORMS[f.dataset.f](f.dataset.id, Object.fromEntries(new FormData(f)));
+});
+app.addEventListener('change', e => {
+  const m = e.target.closest('[data-man]'); if (!m) return;
+  if (m.checked) S.manual[m.dataset.man] = true; else delete S.manual[m.dataset.man];
+  save(); rerow(m.dataset.man, true);
+});
+const ACTIONS = {
+  edit() { editing = !editing; viewTrack(viewTid); },
+  linkEdit(id) { ui[id] = { edit: true }; rerow(id, true); },
+  linkCancel(id) { ui[id] = {}; rerow(id, true); },
+  linkDel(id) {
+    if (!confirm('تحذف رابط الكورس ده؟ اللي اتفرجت عليه هيفضل محفوظ لو رجّعت نفس الرابط.')) return;
+    delete S.courses[id]; ui[id] = {}; save(); rerow(id, true);
+  },
+  delCourse(id) {
+    if (!confirm('تحذف الكورس ده من المسار؟')) return;
+    const t = track(viewTid); t.courses = t.courses.filter(c => c.id !== id); dropCourse(id); save(); viewTrack(viewTid);
+  },
+  delSec(id) {
+    const t = track(viewTid), cs = t.courses.filter(c => c.sec === id);
+    if (!confirm(cs.length ? 'المرحلة دي فيها ' + cs.length + ' كورس وهيتحذفوا معاها. تكمل؟' : 'تحذف المرحلة دي؟')) return;
+    cs.forEach(c => dropCourse(c.id));
+    t.courses = t.courses.filter(c => c.sec !== id); t.sections = t.sections.filter(s => s.id !== id); save(); viewTrack(viewTid);
+  },
+  delTrack(id) {
+    const t = track(id);
+    if (!confirm('تحذف مسار "' + t.name + '" بكل كورساته؟ مفيش رجوع في ده.')) return;
+    t.courses.forEach(c => dropCourse(c.id)); delete S.tdays[id];
+    S.tracks = S.tracks.filter(x => x.id !== id); save(); location.hash = '#';
+  },
+  play(id) { play(id, true); },
+  mark() { toggleMark(); },
+  export() { exportData(); },
+  import() { $('#importFile').click(); },
+};
+app.addEventListener('click', e => {
+  const t = e.target.closest('[data-a]');
+  if (t && ACTIONS[t.dataset.a]) ACTIONS[t.dataset.a](t.dataset.id);
+});
+
+/* ---------- course ---------- */
+let cur = null;
+const curVideo = () => cur && S.courses[cur.cid] && S.courses[cur.cid].videos.find(v => v.id === cur.vid);
+function resumePos(v) {
+  const s = Vr(v.id);
+  if (!s || !s.pos || (v.dur && s.pos > v.dur - 15)) return 0;
+  return Math.max(0, Math.floor(s.pos - 3));
+}
+const metaText = (v, f, done) => [v.dur ? clock(v.dur) : '', !done && f > 0.01 ? 'شوفت ' + Math.round(f * 100) + '%' : ''].filter(Boolean).join(' · ') || ' ';
+function itemHTML(v, i) {
+  if (v.bad) return `<div class="vi bad"><span class="n">${i + 1}</span><img loading="lazy" src="${thumb(v.id)}" alt=""><span><b>${esc(v.title || 'فيديو ' + (i + 1))}</b><small>مش متاح للعرض هنا</small></span><span></span></div>`;
+  const f = vfrac(v.id, v.dur), done = isDone(v.id);
+  return `<button class="vi ${cur && cur.vid === v.id ? 'cur' : ''}" data-a="play" data-id="${v.id}" data-vi="${v.id}">
+    <span class="n">${i + 1}</span><img loading="lazy" src="${thumb(v.id)}" alt="">
+    <span><b>${esc(v.title || 'فيديو ' + (i + 1))}</b><small>${esc(metaText(v, f, done))}</small><span class="mini"><i style="width:${(done ? 1 : f) * 100}%"></i></span></span>
+    <span class="ck">${done ? '✓' : ''}</span></button>`;
+}
+function renderList() {
+  const el = $('#vlist'); if (!el || !cur) return;
+  const co = S.courses[cur.cid];
+  el.innerHTML = co.videos.map(itemHTML).join('') +
+    (co.videos.length === 200 ? '<p class="note">YouTube بيرجّع أول 200 فيديو بس من البلاي ليست.</p>' : '');
+  el.dataset.bad = co.videos.filter(v => v.bad).length;
+}
+/* update titles and durations in place, so thumbnails are not reloaded while durations are being scanned */
+function patchList() {
+  const el = $('#vlist'); if (!el || !cur) return;
+  const vs = S.courses[cur.cid].videos;
+  if (+el.dataset.bad !== vs.filter(v => v.bad).length) return renderList();
+  vs.forEach((v, i) => {
+    const it = $(`[data-vi="${v.id}"]`, el); if (!it) return;
+    $('b', it).textContent = v.title || 'فيديو ' + (i + 1);
+    $('small', it).textContent = metaText(v, vfrac(v.id, v.dur), isDone(v.id));
+  });
+}
+function renderHead() {
+  const el = $('#cstats'); if (!el || !cur) return;
+  const st = cstat(cur.cid);
+  const time = st.known ? `<span><b>${hm(st.w)}</b> من ${hm(st.t)}${st.known < st.n ? ' (جاري حساب المدد ' + st.known + '/' + st.n + ')' : ''}</span>` : '<span>جاري حساب المدد…</span>';
+  el.innerHTML = `<div class="stats"><span><b>${st.nd}</b> من ${st.n} فيديو مكتمل</span>${time}<span><b>${Math.round(st.frac * 100)}%</b></span></div>
+    <div class="bar"><i style="width:${st.frac * 100}%"></i></div>`;
+}
+const nowText = (f, done) => done ? 'الفيديو ده مكتمل ✓ · شوفت ' + Math.round(f * 100) + '%'
+  : 'شوفت ' + Math.round(f * 100) + '% · بيتحسب مكتمل عند 80% (العلامة السودا)';
+function renderNow() {
+  const el = $('#now'), v = curVideo(); if (!el || !v) return;
+  const f = vfrac(v.id, v.dur), done = isDone(v.id);
+  el.innerHTML = `<h2>${esc(v.title || 'فيديو')}</h2>
+    <div class="bar goalbar"><i id="nowbar" style="width:${f * 100}%"></i></div>
+    <div class="line"><span id="nowtxt">${nowText(f, done)}</span>
+      <button class="btn" data-a="mark">${done ? 'إعادة تعيين الفيديو' : 'علّم كمكتمل'}</button></div>`;
+}
+function setCurrent(id) {
+  const co = S.courses[cur.cid];
+  cur.vid = id; cur.lastT = null;
+  co.lastVid = id; S.last = { cid: cur.cid, vid: id }; touch();
+  document.querySelectorAll('.vi.cur').forEach(x => x.classList.remove('cur'));
+  const it = $(`[data-vi="${id}"]`);
+  if (it) { it.classList.add('cur'); const box = $('#vbox'); if (box) box.scrollTop += it.getBoundingClientRect().top - box.getBoundingClientRect().top - 60; }
+  renderNow();
+}
+function play(id, auto) {
+  if (!cur || !cur.player || !cur.player.loadVideoById) return;
+  const v = S.courses[cur.cid].videos.find(x => x.id === id); if (!v || v.bad) return;
+  setCurrent(id);
+  cur.player[auto ? 'loadVideoById' : 'cueVideoById']({ videoId: id, startSeconds: resumePos(v) });
+}
+function toggleMark() {
+  const v = curVideo(); if (!v) return;
+  const s = V(v.id);
+  if (s.done || s.manual) {
+    if (!confirm('ده هيمسح تقدمك في الفيديو ده. تكمل؟')) return;
+    S.vids[v.id] = { iv: [] };
+  } else { s.manual = true; s.doneAt = Date.now(); }
+  save(); renderList(); renderHead(); renderNow();
+}
+function tick() {
+  const p = cur && cur.player, v = curVideo();
+  if (!p || !p.getPlayerState || !v) return;
+  const vd = p.getVideoData && p.getVideoData();
+  if (!vd || vd.video_id !== v.id) { cur.lastT = null; return; }
+  const d = p.getDuration();
+  if (d > 0 && v.dur !== Math.round(d)) { v.dur = Math.round(d); touch(); }
+  if (p.getPlayerState() !== 1) { cur.lastT = null; return; }
+  const t = p.getCurrentTime(), now = performance.now(), s = V(v.id), co = S.courses[cur.cid];
+  if (cur.lastT != null) {
+    const dt = t - cur.lastT, rate = p.getPlaybackRate() || 1, wall = (now - cur.lastNow) / 1000;
+    if (dt > 0 && dt <= wall * rate + 1.5) {
+      addIv(s, cur.lastT, t);
+      const k = dayKey(), td = S.tdays[cur.tid] || (S.tdays[cur.tid] = {});
+      S.days[k] = (S.days[k] || 0) + dt / rate;
+      td[k] = (td[k] || 0) + dt / rate;
+    }
+  }
+  cur.lastT = t; cur.lastNow = now;
+  s.pos = t; s.at = Date.now(); co.lastAt = s.at; touch();
+  const newly = checkDone(v.id, v.dur);
+  const f = vfrac(v.id, v.dur), done = isDone(v.id);
+  const bar = $('#nowbar'); if (bar) bar.style.width = f * 100 + '%';
+  const txt = $('#nowtxt'); if (txt) txt.textContent = nowText(f, done);
+  const mini = $(`[data-vi="${v.id}"] .mini i`); if (mini) mini.style.width = (done ? 1 : f) * 100 + '%';
+  if (newly) { save(); renderList(); renderNow(); }
+  renderHead();
+}
+function onState(e) {
+  if (!cur || e.data !== 0) return;
+  const v = curVideo(); if (!v) return;
+  if (cur.lastT != null && v.dur && v.dur - cur.lastT < 3) addIv(V(v.id), cur.lastT, v.dur);
+  cur.lastT = null;
+  checkDone(v.id, v.dur); save(); renderList(); renderHead(); renderNow();
+  const vs = S.courses[cur.cid].videos, i = vs.indexOf(v);
+  const next = vs.slice(i + 1).find(x => !x.bad);
+  if (next) play(next.id, true);
+}
+function onPErr(e) {
+  const v = curVideo(); if (!v) return;
+  if ([100, 101, 150].includes(e.data)) { v.bad = true; v.err = e.data; save(); renderList(); renderHead(); }
+  const el = $('#now');
+  if (el) el.innerHTML = `<h2>${esc(v.title || 'فيديو')}</h2><p class="muted">الفيديو ده مش متاح للعرض جوه الصفحة.
+    <a href="https://www.youtube.com/watch?v=${v.id}" target="_blank" rel="noopener">افتحه على YouTube</a></p>`;
+}
+async function viewCourse(cid) {
+  view = 'course'; app.className = 'wrap wide';
+  const { t, c } = find(cid), co = S.courses[cid];
+  viewTid = t.id;
+  cur = { cid, tid: t.id, vid: null, player: null, lastT: null };
+  app.innerHTML = `
+    <a class="back" href="#track/${t.id}">→ رجوع لـ <bdi>${esc(t.name)}</bdi></a>
+    <div class="chead">
+      <h1><span class="en">${esc(c.name)}</span>${lvlBadge(c.lvl)}</h1>
+      ${c.sub ? `<p class="muted">${esc(c.sub)}</p>` : ''}
+      <div id="cstats"></div>
+    </div>
+    <div class="cv">
+      <div><div class="pl"><div id="player"></div></div><div class="card now" id="now"></div></div>
+      <div class="card list" id="vbox"><div class="list-h">فيديوهات الكورس</div><div id="vlist"></div></div>
+    </div>`;
+  const ok = co.videos.filter(v => !v.bad);
+  const start = ok.find(v => v.id === co.lastVid) || ok.find(v => !isDone(v.id)) || ok[0];
+  renderHead();
+  if (!start) { renderList(); $('#now').innerHTML = '<p class="muted">مفيش فيديوهات متاحة في الرابط ده.</p>'; return; }
+  cur.vid = start.id; renderList(); setCurrent(start.id);
+  fetchTitles(cid); scan(cid);
+  const YT = await yt();
+  if (!cur || cur.cid !== cid) return;
+  if (!YT) { $('#now').innerHTML = '<p class="muted">مفيش اتصال بـ YouTube. اتأكد من الإنترنت وحدّث الصفحة.</p>'; return; }
+  const me = cur;
+  me.player = new YT.Player('player', {
+    width: '100%', height: '100%', videoId: start.id,
+    playerVars: { rel: 0, playsinline: 1, start: resumePos(start) },
+    events: { onStateChange: onState, onError: onPErr }
+  });
+  me.timer = setInterval(tick, 500);
+}
+function leaveCourse() {
+  if (!cur) return;
+  clearInterval(cur.timer);
+  try { cur.player && cur.player.destroy(); } catch (e) {}
+  cur = null; save();
+}
+
+/* ---------- dashboard ---------- */
+function streak(days) {
+  let n = 0; const d = new Date();
+  if ((days[dayKey(d)] || 0) < 60) d.setDate(d.getDate() - 1);
+  while ((days[dayKey(d)] || 0) >= 60) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function chartHTML(src) {
+  const N = 14, days = [];
+  for (let i = N - 1; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    days.push({ label: i === 0 ? 'النهارده' : d.getDate() + '/' + (d.getMonth() + 1), m: Math.round((src[dayKey(d)] || 0) / 60) });
+  }
+  const W = 700, H = 200, L = 34, R = 6, T = 12, B = 26, pw = W - L - R, ph = H - T - B;
+  const max = Math.max(30, Math.ceil(Math.max(...days.map(d => d.m)) / 30) * 30);
+  const band = pw / N, bw = Math.min(26, band * 0.62), y0 = T + ph;
+  const grid = [0, max / 2, max].map(v => { const y = y0 - v / max * ph; return `<line class="gl" x1="${L}" x2="${W - R}" y1="${y}" y2="${y}"/><text x="${L - 6}" y="${y + 4}" text-anchor="end">${v}</text>`; }).join('');
+  const bars = days.map((d, i) => {
+    const x = L + band * i + (band - bw) / 2, h = d.m / max * ph, y = y0 - h, r = Math.min(4, h);
+    const path = h > 0 ? `<path class="b" d="M${x},${y0}V${y + r}Q${x},${y} ${x + r},${y}H${x + bw - r}Q${x + bw},${y} ${x + bw},${y + r}V${y0}Z"/>` : '';
+    const lab = i % 2 === (N - 1) % 2 ? `<text x="${x + bw / 2}" y="${H - 8}" text-anchor="middle">${d.label}</text>` : '';
+    return `<g data-tip="${d.label}: ${d.m} دقيقة"><rect class="hit" x="${L + band * i}" y="${T}" width="${band}" height="${ph}"/>${path}${lab}</g>`;
+  }).join('');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="دقايق المذاكرة في آخر 14 يوم">${grid}${bars}</svg></div>
+    <details class="tbl"><summary>عرض كجدول</summary><table class="ct"><tr><th>اليوم</th><th>دقايق</th></tr>
+    ${days.map(d => `<tr><td>${d.label}</td><td>${d.m}</td></tr>`).join('')}</table></details>`;
+}
+const phRow = (label, sub, f, href) => `<div class="ph"><div>${href ? `<a href="${href}"><bdi>${label}</bdi></a>` : `<bdi>${label}</bdi>`} <small><bdi>${sub}</bdi></small></div>
+  <div class="v">${Math.round(f * 100)}%</div><div class="bar"><i style="width:${f * 100}%"></i></div></div>`;
+function viewDash(scope) {
+  view = 'dash'; dashScope = scope; viewTid = null; app.className = 'wrap wide';
+  const all = scope === 'all', tr = all ? null : track(scope);
+  const items = (all ? S.tracks : [tr]).flatMap(t => t.courses.map(c => ({ t, c, st: cstat(c.id), co: S.courses[c.id] })));
+  const a = agg(items.map(x => x.c));
+  const days = all ? S.days : (S.tdays[scope] || {});
+  const spent = sum(days), active = Object.values(days).filter(s => s >= 60).length, sk = streak(days);
+  const chips = `<div class="chips"><a class="chip ${all ? 'on' : ''}" href="#dashboard">كل المسارات</a>
+    ${S.tracks.map(t => `<a class="chip ${scope === t.id ? 'on' : ''}" href="#dashboard/${t.id}">${esc(t.name)}</a>`).join('')}</div>`;
+
+  let breakdown, bTitle;
+  if (all) {
+    bTitle = 'التقدم في المسارات';
+    breakdown = S.tracks.map(t => { const x = agg(t.courses); return phRow(esc(t.name), x.nDone + ' من ' + x.n + ' كورس', x.frac, '#dashboard/' + t.id); }).join('')
+      || '<p class="muted">لسه مفيش مسارات.</p>';
+  } else {
+    bTitle = 'التقدم في المراحل';
+    breakdown = tr.sections.map((s, i) => {
+      const x = agg(tr.courses.filter(c => c.sec === s.id));
+      return phRow((i + 1) + '. ' + esc(s.title || (tr.sections.length > 1 ? 'مرحلة ' + (i + 1) : 'كل الكورسات')), x.nDone + ' من ' + x.n + ' كورس', x.frac);
+    }).join('');
+  }
+  const linked = items.filter(x => x.st.has);
+  const rows = linked.map(({ t, c, st, co }) => `<tr>
+      <td><span class="en">${esc(c.name)}</span>${all ? `<br><small class="muted"><bdi>${esc(t.name)}</bdi></small>` : ''}</td>
+      <td>${lvlBadge(c.lvl) || '—'}</td>
+      <td>${st.nd} / ${st.n}</td>
+      <td>${st.known ? hm(st.w) + ' من ' + hm(st.t) : '—'}</td>
+      <td class="p"><div class="bar"><i style="width:${st.frac * 100}%"></i></div><small>${Math.round(st.frac * 100)}%${st.done ? ' · مكتمل' : ''}</small></td>
+      <td>${ago(co.lastAt)}</td>
+      <td><a class="btn" href="#course/${c.id}">فتح</a></td></tr>`).join('');
+  const manualDone = items.filter(x => !x.st.has && x.st.done).length, noLink = items.length - linked.length;
+
+  app.innerHTML = `
+    <div class="head"><h1>الداشبورد</h1><p>${all ? 'تقدمك في كل مساراتك، من المشاهدة الفعلية.' : 'تقدمك في مسار <bdi>' + esc(tr.name) + '</bdi>.'}</p></div>
+    ${chips}
+    <div class="kpis">
+      <div class="card kpi"><small>الإنجاز</small><b>${Math.round(a.frac * 100)}%</b><span>${all ? 'من ' + S.tracks.length + ' مسار' : 'من المسار'}</span></div>
+      <div class="card kpi"><small>كورسات مكتملة</small><b>${a.nDone}</b><span>من ${a.n}</span></div>
+      <div class="card kpi"><small>فيديوهات مكتملة</small><b>${a.vD}</b><span>من ${a.vN}</span></div>
+      <div class="card kpi"><small>وقت المذاكرة</small><b>${hm(spent)}</b><span>في ${active} يوم</span></div>
+      <div class="card kpi"><small>أيام متتالية</small><b>${sk}</b><span>${sk ? 'كمّل السلسلة' : 'ابدأ النهارده'}</span></div>
+    </div>
+    ${resumeHTML(scope)}
+    <div class="dgrid">
+      <section class="card panel"><h3>المذاكرة في آخر 14 يوم</h3><p>دقايق المشاهدة الفعلية كل يوم</p>${chartHTML(days)}</section>
+      <section class="card panel"><h3>${bTitle}</h3><p>${a.t ? 'شوفت ' + hm(a.w) + ' من ' + hm(a.t) + ' محتوى' : 'ضيف روابط الكورسات عشان يتحسب'}</p>${breakdown}</section>
+    </div>
+    <section class="card panel"><h3>الكورسات</h3>
+      <p>${noLink ? noLink + ' كورس لسه من غير رابط' : items.length ? 'كل الكورسات ليها روابط' : 'مفيش كورسات لسه'}${manualDone ? ' · ' + manualDone + ' متعلّم عليهم يدوي' : ''}</p>
+      ${rows ? `<div class="scroll"><table class="ct"><thead><tr><th>الكورس</th><th>المستوى</th><th>الفيديوهات</th><th>المشاهدة</th><th>التقدم</th><th>آخر مشاهدة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`
+        : `<div class="empty">لسه مفيش كورسات ليها رابط. افتح <a href="${all ? '#' : '#track/' + scope}">${all ? 'مساراتك' : 'المسار'}</a> والصق رابط أول بلاي ليست.</div>`}
+    </section>
+    <div class="tools">
+      <button class="btn" data-a="export">تصدير نسخة احتياطية</button>
+      <button class="btn" data-a="import">استيراد</button>
+      <input type="file" id="importFile" accept="application/json,.json" hidden>
+      <span>التقدم محفوظ في المتصفح ده بس.</span>
+    </div>`;
+}
+function exportData() {
+  save();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(S)], { type: 'application/json' }));
+  a.download = 'my-courses-' + dayKey() + '.json';
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+app.addEventListener('change', async e => {
+  if (e.target.id !== 'importFile' || !e.target.files[0]) return;
+  try {
+    const x = JSON.parse(await e.target.files[0].text());
+    if (!x || typeof x.courses !== 'object' || typeof x.vids !== 'object') throw 0;
+    if (!confirm('ده هيستبدل التقدم الحالي بالملف. تكمل؟')) return;
+    S = x; normalize(); save(); viewDash('all');
+  } catch (err) { alert('الملف ده مش نسخة احتياطية صحيحة.'); }
+});
+const tip = $('#tip');
+app.addEventListener('mousemove', e => {
+  const g = e.target.closest('[data-tip]');
+  if (!g) { tip.hidden = true; return; }
+  tip.textContent = g.dataset.tip; tip.hidden = false;
+  tip.style.left = e.clientX + 'px'; tip.style.top = e.clientY + 'px';
+});
+app.addEventListener('mouseleave', () => { tip.hidden = true; });
+
+/* ---------- start ---------- */
+route();
+Object.keys(S.courses).forEach(cid => { if (find(cid)) { fetchTitles(cid); scan(cid); } });
+</script>
+</body>
+</html>
